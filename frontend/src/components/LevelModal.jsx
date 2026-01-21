@@ -5,9 +5,11 @@ import { updateScore } from '../config/supabaseClient1';
 import { motion, AnimatePresence } from 'framer-motion';
 import bcrypt from 'bcryptjs';
 import { Sparkles, BookOpen, ArrowLeft, Send, AlertCircle, CheckCircle2, Brain } from 'lucide-react';
+import { useCookies } from 'react-cookie';
 
 function LevelModal({ location, onClose }) {
   const { id } = location;
+  const [cookies] = useCookies(['userId']);
   const [selectedQuestion, setSelectedQuestion] = useState(null);
   const [solvedQuestions, setSolvedQuestions] = useState(new Set());
   const [chapterName, setChapterName] = useState("");
@@ -31,40 +33,12 @@ function LevelModal({ location, onClose }) {
     return messages[Math.floor(Math.random() * messages.length)];
   };
 
-  const fetchUserId = async () => {
-    try {
-      // Fetch authenticated user from auth
-      const { data: session, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-
-      const user = session?.session?.user;
-      if (!user) {
-        console.error("No authenticated user found.");
-        return;
-      }
-
-      const userEmail = user.email;
-
-      // Use the email to fetch ID from the users table
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('id') 
-        .eq('email', userEmail) 
-        .single();
-
-      if (userError) throw userError;
-
-      if (userData) {
-        setUserId(userData.id);
-      }
-    } catch (err) {
-      console.error('Error fetching user ID:', err);
-    }
-  };
-
+  // Get userId from cookie
   useEffect(() => {
-    fetchUserId();
-  }, []);
+    if (cookies.userId) {
+      setUserId(cookies.userId);
+    }
+  }, [cookies.userId]);
 
   // Fetch chapter name from Supabase
   useEffect(() => {

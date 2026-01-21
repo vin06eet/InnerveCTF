@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { fetchLeaderboardData } from '../config/supabaseClient1';
 import { Trophy, PipetteIcon, Medal, GraduationCap, Crown, Search } from 'lucide-react';
+import { Spinner } from './ui/8bit/spinner';
 
 const LeaderboardRow = ({ rank, name, score, delay }) => {
   const getRankStyles = (rank) => {
@@ -145,7 +146,7 @@ const Leaderboard = () => {
               animate={{ opacity: 1 }}
               className="py-12 text-center"
             >
-              <PipetteIcon className="w-8 h-8 text-amber-400 mx-auto animate-spin" />
+              <Spinner variant="diamond" className="w-8 h-8 text-amber-400 mx-auto" />
               <p className="text-stone-300 mt-4">Gathering intelligence...</p>
             </motion.div>
           )}

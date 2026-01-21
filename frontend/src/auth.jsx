@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Lock, Mail, Users, LogOut, Footprints, ScrollText, Eye, EyeOff } from "lucide-react";
 import supabase from "./config/supabaseClient";
 import { toast, ToastContainer } from "react-toastify";
+import { useRive } from "@rive-app/react-canvas";
 
 function ContestPage() {
   const [cookies, setCookie, removeCookie] = useCookies(["userId"]);
@@ -29,6 +30,13 @@ function ContestPage() {
   const togglePasswordVisibility = () => {
     setShowPassword((prev) => !prev);
   };
+
+  // Rive animation
+  const { RiveComponent } = useRive({
+    src: "/9184-17499-portfolio-remix.riv",
+    stateMachines: "State Machine 1",
+    autoplay: true,
+  });
 
   const handleSignIn = async () => {
     try {
@@ -143,9 +151,12 @@ function ContestPage() {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
 
-      removeCookie("userId");
+      removeCookie("userId", { path: "/" });
       toast.success("You have been logged out successfully.");
-      window.location.href = "/";
+      setTimeout(() => {
+        navigate("/");
+        window.location.reload();
+      }, 1000);
     } catch (error) {
       console.error("Error signing out:", error);
       toast.error("Failed to sign out. Please try again.");
@@ -172,10 +183,16 @@ function ContestPage() {
   // Check if the button should be enabled
   const isButtonEnabled = () => {
     const now = new Date();
-    const start = new Date('2025-01-25T11:00:00'); 
-    const end = new Date('2025-01-26T03:30:00'); 
+
+    // Start: Jan 12, 00:00 local time
+    const start = new Date('2026-01-12T00:00:00');
+
+    // End: Feb 11, 23:59:59 local time
+    const end = new Date('2026-02-11T23:59:59');
+
     return now >= start && now <= end;
   };
+
 
   return (
     <div className="min-h-screen relative flex items-center justify-center px-4 py-12 overflow-hidden">
@@ -220,22 +237,41 @@ function ContestPage() {
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="relative z-10 bg-stone-900/40 p-8 rounded-xl backdrop-blur-md 
-                   border border-amber-900/20 shadow-2xl max-w-md w-full"
+          className="relative z-10 bg-stone-900/40 p-8 rounded-xl 
+                    shadow-2xl max-w-4xl w-full"
         >
           {/* Decorative corners */}
           <div className="absolute top-0 left-0 w-32 h-32 border-l-2 border-t-2 border-amber-800/20 rounded-tl-3xl" />
           <div className="absolute bottom-0 right-0 w-32 h-32 border-r-2 border-b-2 border-amber-800/20 rounded-br-3xl" />
           
-          <div className="text-center mb-8">
-            <ScrollText className="w-16 h-16 text-amber-400 mx-auto mb-6" />
-            <h1 className="text-3xl font-bold text-amber-100 font-serif">
-              Detective Registry
-            </h1>
-            <p className="text-stone-400 mt-2 font-serif italic">
-              "Once you eliminate the impossible, whatever remains, however improbable, must be the truth."
-            </p>
-          </div>
+          {/* Grid Layout - Animation on left, Form on right */}
+          <div className="grid md:grid-cols-2 gap-8 items-center">
+            {/* Left Side - Rive Animation */}
+            <div className="relative">
+              <div className="w-full h-96 rounded-lg overflow-hidden">
+                <RiveComponent />
+              </div>
+              <div className="mt-6 text-center">
+                <h2 className="text-2xl font-bold text-amber-400 font-serif mb-3">
+                  Welcome, Adventurer!
+                </h2>
+                <p className="text-amber-200/80 font-serif italic leading-relaxed">
+                  Step into the shadows of mystery and intrigue. Sharp wits and keen observation will be your greatest allies. But beware... not all clues lead to truth, and danger lurks in every corner!
+                </p>
+              </div>
+            </div>
+
+            {/* Right Side - Form */}
+            <div>
+              <div className="text-center mb-8">
+                <ScrollText className="w-16 h-16 text-amber-400 mx-auto mb-6" />
+                <h1 className="text-3xl font-bold text-amber-100 font-serif">
+                  Detective Registry
+                </h1>
+                <p className="text-stone-400 mt-2 font-serif italic text-sm">
+                  "Once you eliminate the impossible, whatever remains must be the truth."
+                </p>
+              </div>
 
           <form id="login" className="space-y-6 relative">
             <div className="space-y-4">
@@ -314,6 +350,8 @@ function ContestPage() {
               </motion.button>
             </div>
           </form>
+            </div>
+          </div>
         </motion.div>
       )}
       

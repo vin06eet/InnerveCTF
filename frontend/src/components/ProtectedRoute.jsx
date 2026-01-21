@@ -1,29 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Navigate } from 'react-router-dom';
-import supabase from '../config/supabaseClient';
+import { useCookies } from 'react-cookie';
 
 const ProtectedRoute = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [cookies] = useCookies(['userId']);
 
-  useEffect(() => {
-    const getUser = async () => {
-      const { data: sessionData, error } = await supabase.auth.getSession();
-      if (error) {
-        console.error('Error fetching session:', error.message);
-      }
-      setUser(sessionData?.session?.user || null);
-      setLoading(false);
-    };
-
-    getUser();
-  }, []);
-
-  if (loading) {
-    return <div>Loading...</div>;
+  // Check if user is authenticated via cookie
+  if (!cookies.userId) {
+    return <Navigate to="/" replace />;
   }
 
-  return user ? children : <Navigate to="/" />;
+  return children;
 };
 
 export default ProtectedRoute;

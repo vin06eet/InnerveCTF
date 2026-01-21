@@ -11,6 +11,8 @@ import RulesPage from './components/Rules';
 import About from './Pages/About';
 import ScrollToTop from './components/ScrollToTop';
 import HashAnswer from './components/Hashanswer';
+import Treks from './Pages/Treks';
+import TrekDetail from './Pages/TrekDetail';
 import { useState, useEffect } from 'react';
 
 function App() {
@@ -35,6 +37,8 @@ function App() {
           <Route path="/" element={<ContestPage />} />
           <Route path="/sherlock" element={<Home />} />
           <Route path="/level" element={<ProtectedRoute><Level /></ProtectedRoute>} />
+          <Route path="/treks" element={<ProtectedRoute><Treks /></ProtectedRoute>} />
+          <Route path="/trek/:trekName" element={<ProtectedRoute><TrekDetail /></ProtectedRoute>} />
           <Route path="rules" element={<RulesPage />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path='/leaderboard' element={<Leaderboard/>}/>
@@ -48,4 +52,3 @@ function App() {
 }
 
 export default App;
-

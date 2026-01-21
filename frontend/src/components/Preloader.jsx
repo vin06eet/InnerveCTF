@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { Spinner } from './ui/8bit/spinner';
 
 function Preloader() {
   return (
@@ -9,7 +10,7 @@ function Preloader() {
       className="fixed inset-0 flex items-center justify-center bg-stone-900"
     >
       <div className="flex flex-col items-center justify-center">
-      <div className="animate-spin rounded-full h-20 w-20 border-t-2 border-b-2 border-amber-400 mb-4"></div>
+        <Spinner variant="diamond" className="h-20 w-20 text-amber-400 mb-4" />
         <motion.div 
           initial={{ opacity: 0 }}
           animate={{ opacity: [0, 1, 0] }}
