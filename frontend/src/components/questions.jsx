@@ -3,11 +3,12 @@ import supabase from "../config/supabaseClient";
 import { PipetteIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, XCircle, Lock, Brain, Award, Clock } from 'lucide-react';
+import { toast } from 'react-toastify';
 
 // Define MAX_ATTEMPTS at the top level
 const MAX_ATTEMPTS = 25;
 
-function Questions({ chapterId, onQuestionSelect, teamId }) {
+function Questions({ chapterId, trekId, leagueId, onQuestionSelect, teamId }) {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,17 +45,25 @@ function Questions({ chapterId, onQuestionSelect, teamId }) {
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
-        // Only proceed if we have both chapterId and teamId
-        if (!chapterId || !teamId) {
+        // Support both old chapter-based and new trek/league-based systems
+        const hasChapterId = chapterId;
+        const hasTrekLeague = trekId && leagueId;
+        
+        if ((!hasChapterId && !hasTrekLeague) || !teamId) {
           setLoading(false);
           return;
         }
 
-        // First fetch questions
-        const { data: questionsData, error: questionsError } = await supabase
-          .from("questions")
-          .select("*, chapter_name")
-          .eq("chapter_id", chapterId);
+        let query = supabase.from("questions").select("*");
+        
+        // Use new trek/league system if available, otherwise fall back to chapter
+        if (hasTrekLeague) {
+          query = query.eq("trek_id", trekId).eq("league_id", leagueId);
+        } else if (hasChapterId) {
+          query = query.eq("chapter_id", chapterId);
+        }
+
+        const { data: questionsData, error: questionsError } = await query.order('display_order');
 
         if (questionsError) throw questionsError;
 
@@ -90,7 +99,7 @@ function Questions({ chapterId, onQuestionSelect, teamId }) {
     };
 
     fetchQuestions();
-  }, [chapterId, teamId]);
+  }, [chapterId, trekId, leagueId, teamId]);
 
   if (loading) {
     return (
