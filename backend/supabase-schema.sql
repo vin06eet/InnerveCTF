@@ -1,8 +1,8 @@
--- ========================= CTF TEAMS TABLE =========================
-CREATE TABLE IF NOT EXISTS teams (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+-- ========================= USERS TABLE (Teams) =========================
+CREATE TABLE IF NOT EXISTS users (
+  id BIGSERIAL PRIMARY KEY,
   team_name VARCHAR(50) UNIQUE NOT NULL,
-  team_leader_email VARCHAR(255) UNIQUE NOT NULL,
+  email VARCHAR(255) UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
@@ -11,28 +11,53 @@ CREATE TABLE IF NOT EXISTS teams (
   last_login TIMESTAMP WITH TIME ZONE
 );
 
+-- ========================= TREKS TABLE =========================
+CREATE TABLE IF NOT EXISTS treks (
+  id BIGSERIAL PRIMARY KEY,
+  name VARCHAR(50) UNIQUE NOT NULL,
+  display_name VARCHAR(100) NOT NULL,
+  description TEXT,
+  display_order INTEGER DEFAULT 1,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- ========================= LEAGUES TABLE (Difficulty Levels) =========================
+CREATE TABLE IF NOT EXISTS leagues (
+  id BIGSERIAL PRIMARY KEY,
+  trek_id BIGINT NOT NULL REFERENCES treks(id) ON DELETE CASCADE,
+  name VARCHAR(50) NOT NULL, -- bronze, silver, gold
+  display_name VARCHAR(100) NOT NULL,
+  unlock_points INTEGER NOT NULL DEFAULT 0,
+  display_order INTEGER DEFAULT 1,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(trek_id, name),
+  UNIQUE(trek_id, display_order)
+);
+
 -- ========================= QUESTIONS TABLE =========================
 CREATE TABLE IF NOT EXISTS questions (
-  id SERIAL PRIMARY KEY,
-  track VARCHAR(20) NOT NULL CHECK (track IN ('dsa', 'ml', 'systems', 'dev')),
-  difficulty VARCHAR(10) NOT NULL CHECK (difficulty IN ('bronze', 'silver', 'gold')),
+  id BIGSERIAL PRIMARY KEY,
+  trek_id BIGINT NOT NULL REFERENCES treks(id) ON DELETE CASCADE,
+  league_id BIGINT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
   title VARCHAR(200) NOT NULL,
   description TEXT NOT NULL,
-  answer TEXT NOT NULL, -- Store the correct answer
+  answer TEXT NOT NULL, -- Store the correct answer (hashed)
   points INTEGER NOT NULL DEFAULT 0,
   hints TEXT[], -- Array of hints
+  display_order INTEGER DEFAULT 1,
   is_active BOOLEAN DEFAULT TRUE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  order_index INTEGER DEFAULT 1, -- For ordering questions within track/difficulty
-  UNIQUE(track, difficulty, order_index)
+  UNIQUE(trek_id, league_id, display_order)
 );
 
 -- ========================= TEAM PROGRESS TABLE =========================
 CREATE TABLE IF NOT EXISTS team_progress (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  team_id UUID REFERENCES teams(id) ON DELETE CASCADE,
-  question_id INTEGER REFERENCES questions(id) ON DELETE CASCADE,
+  id BIGSERIAL PRIMARY KEY,
+  team_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
+  question_id BIGINT REFERENCES questions(id) ON DELETE CASCADE,
   is_solved BOOLEAN DEFAULT FALSE,
   attempts INTEGER DEFAULT 0,
   points_earned INTEGER DEFAULT 0,
@@ -42,142 +67,135 @@ CREATE TABLE IF NOT EXISTS team_progress (
   UNIQUE(team_id, question_id)
 );
 
+-- ========================= TREK PROGRESS TABLE =========================
+CREATE TABLE IF NOT EXISTS trek_progress (
+  id BIGSERIAL PRIMARY KEY,
+  team_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
+  trek_id BIGINT REFERENCES treks(id) ON DELETE CASCADE,
+  total_points INTEGER DEFAULT 0,
+  questions_solved INTEGER DEFAULT 0,
+  current_league_id BIGINT REFERENCES leagues(id),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(team_id, trek_id)
+);
+
+-- ========================= TREK MOVIES TABLE =========================
+CREATE TABLE IF NOT EXISTS trek_movies (
+  id BIGSERIAL PRIMARY KEY,
+  team_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  trek_id BIGINT NOT NULL REFERENCES treks(id) ON DELETE CASCADE,
+  movie_name TEXT NOT NULL,
+  movie_number INTEGER NOT NULL,
+  image_number INTEGER NOT NULL,
+  submitted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(team_id, trek_id)
+);
+
+-- ========================= LEADERBOARD TABLE =========================
+CREATE TABLE IF NOT EXISTS leaderboard (
+  id BIGSERIAL PRIMARY KEY,
+  team_id BIGINT UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  total_score INTEGER DEFAULT 0,
+  questions_solved INTEGER DEFAULT 0,
+  last_submission_at TIMESTAMP WITH TIME ZONE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- ========================= FUNCTIONS =========================
 
 -- Enable pgcrypto extension for password hashing
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- Function to register new team
-CREATE OR REPLACE FUNCTION register_team(
+-- Function to register new user (team)
+CREATE OR REPLACE FUNCTION register_user(
   p_team_name TEXT, 
-  p_team_leader_email TEXT, 
+  p_email TEXT, 
   p_password TEXT
 )
-RETURNS TABLE(team_id UUID, success BOOLEAN, message TEXT) AS $$
+RETURNS TABLE(user_id BIGINT, success BOOLEAN, message TEXT) AS $$
 DECLARE
-  new_team_id UUID;
+  new_user_id BIGINT;
   password_hash TEXT;
 BEGIN
   -- Validation
   IF LENGTH(p_team_name) < 3 OR LENGTH(p_team_name) > 50 THEN
-    RETURN QUERY SELECT NULL::UUID, FALSE, 'Team name must be between 3 and 50 characters';
+    RETURN QUERY SELECT NULL::BIGINT, FALSE, 'Team name must be between 3 and 50 characters';
     RETURN;
   END IF;
   
   IF LENGTH(p_password) < 6 THEN
-    RETURN QUERY SELECT NULL::UUID, FALSE, 'Password must be at least 6 characters';
+    RETURN QUERY SELECT NULL::BIGINT, FALSE, 'Password must be at least 6 characters';
     RETURN;
   END IF;
   
   -- Check if team name already exists
-  IF EXISTS (SELECT 1 FROM teams WHERE LOWER(team_name) = LOWER(p_team_name)) THEN
-    RETURN QUERY SELECT NULL::UUID, FALSE, 'Team name already exists';
+  IF EXISTS (SELECT 1 FROM users WHERE LOWER(team_name) = LOWER(p_team_name)) THEN
+    RETURN QUERY SELECT NULL::BIGINT, FALSE, 'Team name already exists';
     RETURN;
   END IF;
   
   -- Check if email already exists
-  IF EXISTS (SELECT 1 FROM teams WHERE LOWER(team_leader_email) = LOWER(p_team_leader_email)) THEN
-    RETURN QUERY SELECT NULL::UUID, FALSE, 'Email already registered';
+  IF EXISTS (SELECT 1 FROM users WHERE LOWER(email) = LOWER(p_email)) THEN
+    RETURN QUERY SELECT NULL::BIGINT, FALSE, 'Email already registered';
     RETURN;
   END IF;
   
   -- Generate password hash
   password_hash := crypt(p_password, gen_salt('bf', 10));
   
-  -- Insert new team
-  INSERT INTO teams (team_name, team_leader_email, password_hash)
-  VALUES (p_team_name, p_team_leader_email, password_hash)
-  RETURNING id INTO new_team_id;
+  -- Insert new user
+  INSERT INTO users (team_name, email, password_hash)
+  VALUES (p_team_name, p_email, password_hash)
+  RETURNING id INTO new_user_id;
   
-  RETURN QUERY SELECT new_team_id, TRUE, 'Team registered successfully';
+  -- Initialize leaderboard entry
+  INSERT INTO leaderboard (team_id, total_score, questions_solved)
+  VALUES (new_user_id, 0, 0);
+  
+  RETURN QUERY SELECT new_user_id, TRUE, 'Team registered successfully';
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Function to authenticate team
-CREATE OR REPLACE FUNCTION authenticate_team(p_email TEXT, p_password TEXT)
-RETURNS TABLE(team_id UUID, team_name TEXT, success BOOLEAN, message TEXT) AS $$
+-- Function to authenticate user
+CREATE OR REPLACE FUNCTION authenticate_user(p_email TEXT, p_password TEXT)
+RETURNS TABLE(user_id BIGINT, team_name TEXT, success BOOLEAN, message TEXT) AS $$
 DECLARE
-  team_record RECORD;
+  user_record RECORD;
 BEGIN
-  -- Get team record
-  SELECT t.id, t.team_name, t.password_hash, t.is_active INTO team_record
-  FROM teams t 
-  WHERE LOWER(t.team_leader_email) = LOWER(p_email);
+  -- Get user record
+  SELECT u.id, u.team_name, u.password_hash, u.is_active INTO user_record
+  FROM users u 
+  WHERE LOWER(u.email) = LOWER(p_email);
   
-  -- Check if team exists
-  IF team_record.id IS NULL THEN
-    RETURN QUERY SELECT NULL::UUID, NULL::TEXT, FALSE, 'Invalid email or password';
+  -- Check if user exists
+  IF user_record.id IS NULL THEN
+    RETURN QUERY SELECT NULL::BIGINT, NULL::TEXT, FALSE, 'Invalid email or password';
     RETURN;
   END IF;
   
-  -- Check if team is active
-  IF team_record.is_active = FALSE THEN
-    RETURN QUERY SELECT NULL::UUID, NULL::TEXT, FALSE, 'Team account is disabled';
+  -- Check if user is active
+  IF user_record.is_active = FALSE THEN
+    RETURN QUERY SELECT NULL::BIGINT, NULL::TEXT, FALSE, 'Account is disabled';
     RETURN;
   END IF;
   
   -- Verify password
-  IF team_record.password_hash = crypt(p_password, team_record.password_hash) THEN
+  IF user_record.password_hash = crypt(p_password, user_record.password_hash) THEN
     -- Update last login
-    UPDATE teams SET last_login = NOW() WHERE id = team_record.id;
+    UPDATE users SET last_login = NOW() WHERE id = user_record.id;
     
-    RETURN QUERY SELECT team_record.id, team_record.team_name, TRUE, 'Login successful';
+    RETURN QUERY SELECT user_record.id, user_record.team_name, TRUE, 'Login successful';
   ELSE
-    RETURN QUERY SELECT NULL::UUID, NULL::TEXT, FALSE, 'Invalid email or password';
+    RETURN QUERY SELECT NULL::BIGINT, NULL::TEXT, FALSE, 'Invalid email or password';
   END IF;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- Function to add a new question
-CREATE OR REPLACE FUNCTION add_question(
-  p_track TEXT,
-  p_difficulty TEXT,
-  p_title TEXT,
-  p_description TEXT,
-  p_answer TEXT,
-  p_points INTEGER,
-  p_hints TEXT[] DEFAULT NULL,
-  p_order_index INTEGER DEFAULT NULL
-)
-RETURNS TABLE(question_id INTEGER, success BOOLEAN, message TEXT) AS $$
-DECLARE
-  new_question_id INTEGER;
-  max_order INTEGER;
-BEGIN
-  -- Validate track
-  IF p_track NOT IN ('dsa', 'ml', 'systems', 'dev') THEN
-    RETURN QUERY SELECT NULL::INTEGER, FALSE, 'Invalid track. Must be: dsa, ml, systems, dev';
-    RETURN;
-  END IF;
-  
-  -- Validate difficulty
-  IF p_difficulty NOT IN ('bronze', 'silver', 'gold') THEN
-    RETURN QUERY SELECT NULL::INTEGER, FALSE, 'Invalid difficulty. Must be: bronze, silver, gold';
-    RETURN;
-  END IF;
-  
-  -- Set order index if not provided
-  IF p_order_index IS NULL THEN
-    SELECT COALESCE(MAX(order_index), 0) + 1 INTO max_order 
-    FROM questions 
-    WHERE track = p_track AND difficulty = p_difficulty;
-  ELSE
-    max_order := p_order_index;
-  END IF;
-  
-  -- Insert question
-  INSERT INTO questions (track, difficulty, title, description, answer, points, hints, order_index)
-  VALUES (p_track, p_difficulty, p_title, p_description, p_answer, p_points, p_hints, max_order)
-  RETURNING id INTO new_question_id;
-  
-  RETURN QUERY SELECT new_question_id, TRUE, 'Question added successfully';
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
 -- Function to submit answer (verification done client-side with bcrypt)
 CREATE OR REPLACE FUNCTION submit_answer(
-  p_team_id UUID,
-  p_question_id INTEGER,
+  p_team_id BIGINT,
+  p_question_id BIGINT,
   p_submitted_answer TEXT,
   p_is_correct BOOLEAN
 )
@@ -185,10 +203,11 @@ RETURNS TABLE(success BOOLEAN, is_correct BOOLEAN, points_earned INTEGER, attemp
 DECLARE
   question_record RECORD;
   progress_record RECORD;
+  trek_record RECORD;
   new_attempts INTEGER;
 BEGIN
   -- Get question details
-  SELECT q.points, q.is_active INTO question_record
+  SELECT q.points, q.is_active, q.trek_id, q.league_id INTO question_record
   FROM questions q WHERE q.id = p_question_id;
   
   IF question_record.points IS NULL THEN
@@ -235,12 +254,42 @@ BEGIN
     last_attempt_at = NOW(),
     submitted_answer = p_submitted_answer;
   
-  -- Update team total score if correct
+  -- If correct, update trek progress and leaderboard
   IF p_is_correct THEN
-    UPDATE teams SET 
+    -- Update or insert trek progress
+    INSERT INTO trek_progress (team_id, trek_id, total_points, questions_solved)
+    VALUES (
+      p_team_id,
+      question_record.trek_id,
+      question_record.points,
+      1
+    )
+    ON CONFLICT (team_id, trek_id)
+    DO UPDATE SET
+      total_points = trek_progress.total_points + question_record.points,
+      questions_solved = trek_progress.questions_solved + 1,
+      updated_at = NOW();
+    
+    -- Update user total score
+    UPDATE users SET 
       total_score = total_score + question_record.points,
       updated_at = NOW()
     WHERE id = p_team_id;
+    
+    -- Update leaderboard
+    INSERT INTO leaderboard (team_id, total_score, questions_solved, last_submission_at)
+    VALUES (
+      p_team_id,
+      question_record.points,
+      1,
+      NOW()
+    )
+    ON CONFLICT (team_id)
+    DO UPDATE SET
+      total_score = leaderboard.total_score + question_record.points,
+      questions_solved = leaderboard.questions_solved + 1,
+      last_submission_at = NOW(),
+      updated_at = NOW();
     
     RETURN QUERY SELECT TRUE, TRUE, question_record.points, new_attempts, 'Correct answer! Points awarded.';
   ELSE
@@ -249,179 +298,86 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Function to get questions by track and difficulty
-CREATE OR REPLACE FUNCTION get_questions_by_track_difficulty(p_track TEXT, p_difficulty TEXT)
-RETURNS TABLE(
-  id INTEGER,
-  title TEXT,
-  description TEXT,
-  points INTEGER,
-  hints TEXT[],
-  order_index INTEGER
-) AS $$
+-- Function to update team score (for compatibility)
+CREATE OR REPLACE FUNCTION update_team_score(
+  p_team_id BIGINT,
+  p_points INTEGER
+)
+RETURNS BOOLEAN AS $$
 BEGIN
-  RETURN QUERY
-  SELECT q.id, q.title, q.description, q.points, q.hints, q.order_index
-  FROM questions q
-  WHERE q.track = p_track 
-    AND q.difficulty = p_difficulty 
-    AND q.is_active = TRUE
-  ORDER BY q.order_index;
+  -- Update user total score
+  UPDATE users SET 
+    total_score = total_score + p_points,
+    updated_at = NOW()
+  WHERE id = p_team_id;
+  
+  -- Update leaderboard
+  UPDATE leaderboard SET
+    total_score = total_score + p_points,
+    updated_at = NOW()
+  WHERE team_id = p_team_id;
+  
+  RETURN TRUE;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ========================= VIEWS =========================
 
--- Leaderboard view (updated to include movie points)
-CREATE OR REPLACE VIEW leaderboard AS
+-- Updated leaderboard view
+CREATE OR REPLACE VIEW leaderboard_view AS
 SELECT 
-    t.id,
-    t.team_name,
-    t.total_score,
-    COUNT(CASE WHEN tp.is_solved = TRUE THEN 1 END) as solved_questions,
-    COUNT(CASE WHEN tmp.is_solved = TRUE THEN 1 END) as solved_movies,
-    MAX(GREATEST(tp.solved_at, tmp.solved_at)) as last_solve_time,
-    t.created_at
-FROM teams t
-LEFT JOIN team_progress tp ON t.id = tp.team_id
-LEFT JOIN team_movie_progress tmp ON t.id = tmp.team_id
-WHERE t.is_active = TRUE
-GROUP BY t.id, t.team_name, t.total_score, t.created_at
-ORDER BY t.total_score DESC, last_solve_time ASC NULLS LAST, t.created_at ASC;
-
--- Team progress summary view
-CREATE OR REPLACE VIEW team_progress_summary AS
-SELECT 
-  t.id as team_id,
-  t.team_name,
-  t.total_score,
-  q.track,
-  q.difficulty,
-  COUNT(q.id) as total_questions,
-  COUNT(CASE WHEN tp.is_solved = TRUE THEN 1 END) as solved_questions,
-  SUM(CASE WHEN tp.is_solved = TRUE THEN tp.points_earned ELSE 0 END) as track_points
-FROM teams t
-CROSS JOIN (SELECT DISTINCT track, difficulty FROM questions WHERE is_active = TRUE) td
-LEFT JOIN questions q ON q.track = td.track AND q.difficulty = td.difficulty AND q.is_active = TRUE
-LEFT JOIN team_progress tp ON tp.team_id = t.id AND tp.question_id = q.id
-WHERE t.is_active = TRUE
-GROUP BY t.id, t.team_name, t.total_score, q.track, q.difficulty
-ORDER BY t.team_name, 
-         CASE q.track 
-           WHEN 'dsa' THEN 1 
-           WHEN 'ml' THEN 2 
-           WHEN 'systems' THEN 3 
-           WHEN 'dev' THEN 4 
-         END,
-         CASE q.difficulty 
-           WHEN 'bronze' THEN 1 
-           WHEN 'silver' THEN 2 
-           WHEN 'gold' THEN 3 
-         END;
+  l.id,
+  u.team_name,
+  l.total_score,
+  l.questions_solved,
+  l.last_submission_at,
+  u.created_at
+FROM leaderboard l
+JOIN users u ON l.team_id = u.id
+WHERE u.is_active = TRUE
+ORDER BY l.total_score DESC, l.last_submission_at ASC NULLS LAST, u.created_at ASC;
 
 -- ========================= INDEXES =========================
-CREATE INDEX IF NOT EXISTS idx_teams_email ON teams(team_leader_email);
-CREATE INDEX IF NOT EXISTS idx_teams_name ON teams(team_name);
-CREATE INDEX IF NOT EXISTS idx_teams_score ON teams(total_score DESC);
-CREATE INDEX IF NOT EXISTS idx_questions_track_difficulty ON questions(track, difficulty, order_index);
-CREATE INDEX IF NOT EXISTS idx_team_progress_team_question ON team_progress(team_id, question_id);
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE INDEX IF NOT EXISTS idx_users_team_name ON users(team_name);
+CREATE INDEX IF NOT EXISTS idx_users_total_score ON users(total_score DESC);
+CREATE INDEX IF NOT EXISTS idx_questions_trek ON questions(trek_id, league_id, display_order);
+CREATE INDEX IF NOT EXISTS idx_questions_active ON questions(is_active);
+CREATE INDEX IF NOT EXISTS idx_leagues_trek ON leagues(trek_id, display_order);
+CREATE INDEX IF NOT EXISTS idx_team_progress_team ON team_progress(team_id, question_id);
 CREATE INDEX IF NOT EXISTS idx_team_progress_solved ON team_progress(is_solved, solved_at);
-CREATE INDEX IF NOT EXISTS idx_movies_track ON movies(track);
-CREATE INDEX IF NOT EXISTS idx_team_movie_progress_team_movie ON team_movie_progress(team_id, movie_id);
-CREATE INDEX IF NOT EXISTS idx_team_movie_progress_solved ON team_movie_progress(is_solved, solved_at);
+CREATE INDEX IF NOT EXISTS idx_trek_progress_team ON trek_progress(team_id, trek_id);
+CREATE INDEX IF NOT EXISTS idx_trek_progress_trek ON trek_progress(trek_id);
+CREATE INDEX IF NOT EXISTS idx_trek_movies_team_id ON trek_movies(team_id);
+CREATE INDEX IF NOT EXISTS idx_trek_movies_trek_id ON trek_movies(trek_id);
+CREATE INDEX IF NOT EXISTS idx_leaderboard_team ON leaderboard(team_id);
+CREATE INDEX IF NOT EXISTS idx_leaderboard_score ON leaderboard(total_score DESC);
 
 -- ========================= SAMPLE DATA =========================
--- Sample questions will be added by admin using the add_question function
--- Remember to hash the answers before storing using bcryptjs with 10 salt rounds
+-- Insert sample treks
+INSERT INTO treks (name, display_name, description, display_order) VALUES
+('dev', 'Development', 'Web and software development challenges', 1),
+('dsa', 'DSA', 'Data structures and algorithms challenges', 2),
+('ml', 'ML', 'Machine learning and AI challenges', 3),
+('systems', 'Systems', 'System design and architecture challenges', 4)
+ON CONFLICT (name) DO NOTHING;
 
--- Sample movies can be added using the add_movie function
--- Example:
--- SELECT add_movie('dsa', 'The Matrix', ARRAY['Virtual reality', 'Red pill blue pill', 'Neo'], 100);
--- SELECT add_movie('ml', 'Ex Machina', ARRAY['Artificial intelligence', 'Turing test', 'Robot consciousness'], 100);
--- SELECT add_movie('systems', 'WarGames', ARRAY['Computer hacking', 'Nuclear war simulation', 'WOPR'], 100);
--- SELECT add_movie('dev', 'The Social Network', ARRAY['Facebook origin', 'Harvard students', 'Mark Zuckerberg'], 100);
+-- Insert sample leagues for each trek
+INSERT INTO leagues (trek_id, name, display_name, unlock_points, display_order) 
+SELECT t.id, 'bronze', 'Bronze League', 0, 1 FROM treks t
+UNION ALL
+SELECT t.id, 'silver', 'Silver League', 1000, 2 FROM treks t
+UNION ALL
+SELECT t.id, 'gold', 'Gold League', 2500, 3 FROM treks t
+ON CONFLICT (trek_id, name) DO NOTHING;
 
 -- Set up Row Level Security (optional, for additional security)
--- ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE team_progress ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE questions ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE movies ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE team_movie_progress ENABLE ROW LEVEL SECURITY;
-
-CREATE TABLE IF NOT EXISTS movies (
-  id SERIAL PRIMARY KEY,
-  track VARCHAR(20) NOT NULL CHECK (track IN ('dsa', 'ml', 'systems', 'dev')),
-  movie_name TEXT NOT NULL,
-  hints TEXT[], -- Array of hints for the movie
-  points INTEGER NOT NULL DEFAULT 100,
-  is_active BOOLEAN DEFAULT TRUE,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  UNIQUE(track) -- Only one movie per track
-);
-
-CREATE TABLE IF NOT EXISTS team_movie_progress (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  team_id UUID REFERENCES teams(id) ON DELETE CASCADE,
-  movie_id INTEGER REFERENCES movies(id) ON DELETE CASCADE,
-  is_solved BOOLEAN DEFAULT FALSE,
-  attempts INTEGER DEFAULT 0,
-  points_earned INTEGER DEFAULT 0,
-  solved_at TIMESTAMP WITH TIME ZONE,
-  last_attempt_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  submitted_answer TEXT,
-  UNIQUE(team_id, movie_id)
-);
-
-
--- Function to add a new movie
-CREATE OR REPLACE FUNCTION add_movie(
-  p_track TEXT,
-  p_movie_name TEXT,
-  p_hints TEXT[] DEFAULT NULL,
-  p_points INTEGER DEFAULT 100
-)
-RETURNS TABLE(movie_id INTEGER, success BOOLEAN, message TEXT) AS $$
-DECLARE
-  new_movie_id INTEGER;
-BEGIN
-  -- Validate track
-  IF p_track NOT IN ('dsa', 'ml', 'systems', 'dev') THEN
-    RETURN QUERY SELECT NULL::INTEGER, FALSE, 'Invalid track. Must be: dsa, ml, systems, dev';
-    RETURN;
-  END IF;
-  
-  -- Check if movie already exists for this track
-  IF EXISTS (SELECT 1 FROM movies WHERE track = p_track AND is_active = TRUE) THEN
-    RETURN QUERY SELECT NULL::INTEGER, FALSE, 'Movie already exists for this track';
-    RETURN;
-  END IF;
-  
-  -- Insert movie
-  INSERT INTO movies (track, movie_name, hints, points)
-  VALUES (p_track, p_movie_name, p_hints, p_points)
-  RETURNING id INTO new_movie_id;
-  
-  RETURN QUERY SELECT new_movie_id, TRUE, 'Movie added successfully';
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- Function to submit movie answer
-CREATE OR REPLACE FUNCTION submit_movie_answer(
-  p_team_id UUID,
-  p_movie_id INTEGER,
-  p_submitted_answer TEXT
-)
-RETURNS TABLE(success BOOLEAN, is_correct BOOLEAN, points_earned INTEGER, attempts INTEGER, message TEXT) AS $$
-DECLARE
-  movie_record RECORD;
-  progress_record RECORD;
-  new_attempts INTEGER;
-  is_answer_correct BOOLEAN;
-BEGIN
-  -- Get movie details
-  SELECT m.movie_name, m.points, m.is_active INTO movie_record
-  FROM movies m WHERE m.id = p_movie_id;
+-- ALTER TABLE trek_progress ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE trek_movies ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE leaderboard ENABLE ROW LEVEL SECURITY;
   
   IF movie_record.points IS NULL THEN
     RETURN QUERY SELECT FALSE, FALSE, 0, 0, 'Movie not found';
