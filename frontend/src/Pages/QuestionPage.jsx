@@ -7,6 +7,7 @@ import { toast } from 'react-toastify';
 import supabase from '../config/supabaseClient';
 import { initializeProgress, updateAttempt, getProgress, MAX_ATTEMPTS } from '../utils/progressHandler';
 import { updateTeamProgress, getTeamProgress, handleQuestionAttempt, checkQuestionStatus } from '../config/supabaseClient';
+import bcrypt from 'bcryptjs';
 
 function QuestionPage() {
   const [cookies] = useCookies(['userId']);
@@ -45,7 +46,8 @@ function QuestionPage() {
     setIsSubmitting(true);
 
     try {
-      const isCorrect = answer.trim().toLowerCase() === question.answer.toLowerCase();
+      // Hash user input and compare with stored hash
+      const isCorrect = await bcrypt.compare(answer.trim().toLowerCase(), question.answer);
       const result = await handleQuestionAttempt(
         cookies.userId, 
         questionId, 

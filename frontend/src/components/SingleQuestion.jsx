@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { X, Brain, Award, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import supabase from '../config/supabaseClient';
+import bcrypt from 'bcryptjs';
 
 const MAX_ATTEMPTS = 25;
 
@@ -25,7 +26,8 @@ export default function SingleQuestion({ question, teamId, onClose }) {
     setIsSubmitting(true);
 
     try {
-      const isCorrect = answer.trim().toLowerCase() === question.correct_answer.toLowerCase();
+      // Hash user input and compare with stored hash
+      const isCorrect = await bcrypt.compare(answer.trim().toLowerCase(), question.correct_answer);
       
       // Get current progress
       const { data: currentProgress } = await supabase
