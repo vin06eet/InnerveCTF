@@ -10,7 +10,7 @@ export default function SingleQuestion({ question, teamId, onClose }) {
   const [answer, setAnswer] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showError, setShowError] = useState(false);
-  const [attempts, setAttempts] = useState(question?.currentAttempts || 0);
+  const [attempts, setAttempts] = useState(question?.attempts || 0);
   const [isSolved, setIsSolved] = useState(question?.is_solved || false);
 
   const handleSubmit = async (e) => {
@@ -25,72 +25,34 @@ export default function SingleQuestion({ question, teamId, onClose }) {
     setIsSubmitting(true);
 
     try {
-      const isCorrect = answer.trim().toLowerCase() === question.correct_answer.toLowerCase();
-      
-      // Get current progress
-      const { data: currentProgress } = await supabase
-        .from('team_progress')
-        .select('*')
-        .eq('team_id', teamId)
-        .eq('question_id', question.id)
-        .single();
+      const trimmedAnswer = answer.trim();
 
-      const newAttempts = (currentProgress?.attempts || 0) + 1;
+      const { data, error } = await supabase.rpc('submit_answer_secure', {
+        p_team_id: teamId,
+        p_question_id: question.id,
+        p_submitted_answer: trimmedAnswer
+      });
 
-      if (newAttempts > MAX_ATTEMPTS) {
-        toast.error('Maximum attempts reached!');
-        setIsSubmitting(false);
-        return;
+      if (error) throw error;
+
+      const result = Array.isArray(data) ? data[0] : data;
+      if (!result) {
+        throw new Error('No response from submit function');
       }
+      
+      setAttempts(result.attempts ?? attempts + 1);
 
-      // Update progress
-      const { error: progressError } = await supabase
-        .from('team_progress')
-        .upsert({
-          team_id: teamId,
-          question_id: question.id,
-          is_solved: isCorrect,
-          attempts: newAttempts,
-          points_earned: isCorrect ? question.points : 0,
-          solved_at: isCorrect ? new Date().toISOString() : null
-        });
-
-      if (progressError) throw progressError;
-
-      setAttempts(newAttempts);
-
-      if (isCorrect) {
-        // Update trek progress
-        const { data: trekProgress } = await supabase
-          .from('trek_progress')
-          .select('*')
-          .eq('team_id', teamId)
-          .eq('trek_id', question.trek_id)
-          .single();
-
-        const newTotalPoints = (trekProgress?.total_points || 0) + question.points;
-        const newQuestionsSolved = (trekProgress?.questions_solved || 0) + 1;
-
-        await supabase
-          .from('trek_progress')
-          .upsert({
-            team_id: teamId,
-            trek_id: question.trek_id,
-            total_points: newTotalPoints,
-            questions_solved: newQuestionsSolved,
-            current_league_id: question.league_id
-          });
-
+      if (result.is_correct) {
         setIsSolved(true);
-        toast.success(`Correct! +${question.points} points earned!`);
-        setTimeout(() => onClose(), 2000);
+        toast.success(`Correct! +${result.points_earned || question.points} points earned!`);
+        setTimeout(() => onClose(), 1500);
       } else {
         setShowError(true);
         setAnswer('');
-        toast.error(
-          `Incorrect! ${MAX_ATTEMPTS - newAttempts} attempts remaining`,
-          { position: 'top-center' }
-        );
+        const remaining = Math.max(0, MAX_ATTEMPTS - (result.attempts ?? attempts + 1));
+        toast.error(result.message || `Incorrect! ${remaining} attempts remaining`, {
+          position: 'top-center'
+        });
         setTimeout(() => setShowError(false), 500);
       }
     } catch (error) {
@@ -133,7 +95,7 @@ export default function SingleQuestion({ question, teamId, onClose }) {
               <Brain className="w-8 h-8 text-amber-500" />
             </div>
             <div className="flex-1">
-              <h2 className="text-2xl font-bold text-amber-400 mb-2 font-serif">{question.title}</h2>
+              <h2 className="text-2xl font-bold text-amber-400 mb-2 font-serif">Question</h2>
               <div className="flex items-center gap-4 text-sm">
                 <span className="flex items-center gap-1 text-amber-300">
                   <Award className="w-4 h-4" />
@@ -154,7 +116,9 @@ export default function SingleQuestion({ question, teamId, onClose }) {
         <div className="relative z-10 p-6 space-y-6">
           {/* Question Description */}
           <div className="bg-black/30 border border-amber-900/20 rounded-lg p-4">
-            <p className="text-amber-100/90 leading-relaxed font-serif">{question.description}</p>
+            <p className="text-amber-100/90 leading-relaxed font-serif">
+              {question.question_text}
+            </p>
           </div>
 
           {/* Answer Form */}
@@ -200,7 +164,7 @@ export default function SingleQuestion({ question, teamId, onClose }) {
                 disabled={isSubmitting || isSolved}
                 className="w-full py-3 px-6 bg-gradient-to-r from-amber-900/80 to-amber-800/80 text-amber-100 font-bold font-serif rounded-lg border border-amber-700/50 hover:from-amber-800 hover:to-amber-700 hover:border-amber-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
-                {isSubmitting ? 'Submitting...' : isSolved ? 'Solved!' : 'Submit Answer'}
+                {isSubmitting ? 'Submitting...' : isSolved ? 'Correct' : 'Submit'}
               </button>
             </div>
           </motion.form>

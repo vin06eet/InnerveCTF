@@ -54,7 +54,9 @@ function Questions({ chapterId, trekId, leagueId, onQuestionSelect, teamId }) {
           return;
         }
 
-        let query = supabase.from("questions").select("*");
+        let query = supabase
+          .from("questions")
+          .select("id, trek_id, league_id, question_text, points, difficulty, display_order");
         
         // Use new trek/league system if available, otherwise fall back to chapter
         if (hasTrekLeague) {
@@ -137,7 +139,7 @@ function Questions({ chapterId, trekId, leagueId, onQuestionSelect, teamId }) {
             >
               <div className="p-3">
                 <div className="flex justify-between items-start mb-1">
-                  <h4 className="font-bold text-sm text-amber-100/90">{question.title}</h4>
+                  <h4 className="font-bold text-sm text-amber-100/90">{question.question_text}</h4>
                   {question.is_solved ? (
                     <CheckCircle2 className="text-green-400 w-4 h-4" />
                   ) : (

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import supabase from '../config/supabaseClient';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Award, Star, Crown, Medal, Brain, Award as AwardIcon, Target } from 'lucide-react';
+import { useCookies } from 'react-cookie';
 
 export default function ScoreBoard() {
   const [score, setScore] = useState(null); 
@@ -9,6 +10,7 @@ export default function ScoreBoard() {
   const [error, setError] = useState(null); 
   const [userId, setUserId] = useState(null);
   const [rank, setRank] = useState(null);
+  const [cookies] = useCookies(['userId']);
 
   const fetchUserId = async () => {
     try {
@@ -45,15 +47,22 @@ export default function ScoreBoard() {
       const { data, error } = await supabase
         .from('leaderboard')
         .select('total_score')
-        .eq('team_id', userId)
+        .eq('team_id', userId);
 
-      if (error) throw error;
-
-      if (data && data.length > 0) {
+      if (!error && data && data.length > 0) {
         setScore(data[0].total_score);
-      } else {
-        setScore(0);
+        return;
       }
+
+      const { data: trekPoints, error: trekError } = await supabase
+        .from('trek_progress')
+        .select('total_points')
+        .eq('team_id', userId);
+
+      if (trekError) throw trekError;
+
+      const fallbackScore = (trekPoints || []).reduce((sum, row) => sum + (row.total_points || 0), 0);
+      setScore(fallbackScore);
     } catch (err) {
       console.error('Error fetching score:', err);
       setError('Failed to fetch the score.');
@@ -83,9 +92,8 @@ export default function ScoreBoard() {
     try {
       const { data, error } = await supabase
         .from('leaderboard')
-        .select('team_id')
-        .order('total_score', { ascending: false })
-        .order('last_submission_at', { ascending: true });
+        .select('team_id, total_score')
+        .order('total_score', { ascending: false });
 
       if (error) throw error;
 
@@ -103,8 +111,16 @@ export default function ScoreBoard() {
   }, [userId, score]);
 
   useEffect(() => {
-    fetchUserId();
-  }, []);
+    if (cookies.userId) {
+      setUserId(cookies.userId);
+    }
+  }, [cookies.userId]);
+
+  useEffect(() => {
+    if (!cookies.userId) {
+      fetchUserId();
+    }
+  }, [cookies.userId]);
 
   useEffect(() => {
     if (userId) {
@@ -160,7 +176,7 @@ export default function ScoreBoard() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-stone-400 text-xs">Rank</span>
-              <span className="text-amber-400 font-medium">#{rank}</span>
+              <span className="text-amber-400 font-medium">{rank ? `#${rank}` : '-'}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-stone-400 text-xs">Status</span>
