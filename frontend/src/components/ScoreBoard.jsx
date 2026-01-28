@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import supabase from '../config/supabaseClient';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Award, Star, Crown, Medal, Brain, Award as AwardIcon, Target } from 'lucide-react';
@@ -41,7 +41,7 @@ export default function ScoreBoard() {
     }
   };
 
-  const fetchScore = async () => {
+  const fetchScore = useCallback(async () => {
     try {
       setLoading(true);
       const { data, error } = await supabase
@@ -69,7 +69,7 @@ export default function ScoreBoard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
 
   const getRankMessage = (position) => {
     if (position === 1) return "London's Finest Detective";
@@ -88,7 +88,7 @@ export default function ScoreBoard() {
     return <Star className="text-amber-600/60 w-5 h-5" />;
   };
 
-  const fetchRank = async () => {
+  const fetchRank = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('leaderboard')
@@ -102,7 +102,7 @@ export default function ScoreBoard() {
     } catch (err) {
       console.error('Error fetching rank:', err);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     if (userId) {
@@ -128,18 +128,17 @@ export default function ScoreBoard() {
     }
   }, [userId]);
 
-  // Polling for updates
+  // Team sync polling - sync score/rank between team members
   useEffect(() => {
+    if (!userId) return;
+    
     const interval = setInterval(() => {
-      if (userId) {
-        fetchScore();
-        fetchRank(); // Re-fetch rank when score changes
-      }
-    }, 5000); // Poll every 5 seconds (adjust as needed)
+      fetchScore(); // Sync team score
+      fetchRank();  // Sync team rank
+    }, 20000); // 20 seconds for team member sync
 
-    // Cleanup on unmount
     return () => clearInterval(interval);
-  }, [userId]);
+  }, [userId, fetchScore, fetchRank]);
 
   return (
     <motion.div
