@@ -30,7 +30,7 @@ CREATE TABLE public.treks (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 3. Create leagues table (Bronze, Silver, Gold, Platinum)
+-- 3. Create leagues table (Bronze, Silver, Gold)
 CREATE TABLE public.leagues (
     id BIGSERIAL PRIMARY KEY,
     trek_id BIGINT REFERENCES public.treks(id) ON DELETE CASCADE,
@@ -48,13 +48,10 @@ CREATE TABLE public.questions (
     id BIGSERIAL PRIMARY KEY,
     trek_id BIGINT REFERENCES public.treks(id) ON DELETE CASCADE,
     league_id BIGINT REFERENCES public.leagues(id) ON DELETE CASCADE,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL,
     question_text TEXT NOT NULL,
     answer TEXT NOT NULL,
     points INTEGER NOT NULL DEFAULT 10,
     difficulty TEXT,
-    hint TEXT,
     display_order INTEGER,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -96,6 +93,7 @@ CREATE TABLE public.leaderboard (
 );
 
 -- 8. Create RPC function to update team scores
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE OR REPLACE FUNCTION update_team_score(p_team_id BIGINT, p_trek_id BIGINT, p_points INTEGER)
 RETURNS VOID AS $$
 DECLARE
@@ -134,6 +132,97 @@ BEGIN
         last_updated = NOW();
 END;
 $$ LANGUAGE plpgsql;
+
+-- 8b. Secure answer submission (server-side validation)
+CREATE OR REPLACE FUNCTION submit_answer_secure(
+    p_team_id BIGINT,
+    p_question_id BIGINT,
+    p_submitted_answer TEXT
+)
+RETURNS TABLE(success BOOLEAN, is_correct BOOLEAN, points_earned INTEGER, attempts INTEGER, message TEXT) AS $$
+DECLARE
+    q RECORD;
+    progress RECORD;
+    new_attempts INTEGER;
+    max_attempts INTEGER := 25;
+    is_match BOOLEAN := FALSE;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_team_id) THEN
+        RETURN QUERY SELECT FALSE, FALSE, 0, 0, 'Team not found. Please sign in again.';
+        RETURN;
+    END IF;
+
+    SELECT id, trek_id, league_id, points, answer
+    INTO q
+    FROM public.questions
+    WHERE id = p_question_id;
+
+    IF q.id IS NULL THEN
+        RETURN QUERY SELECT FALSE, FALSE, 0, 0, 'Question not found';
+        RETURN;
+    END IF;
+
+    SELECT tp.attempts, tp.is_solved
+    INTO progress
+    FROM public.team_progress tp
+    WHERE tp.team_id = p_team_id AND tp.question_id = p_question_id;
+
+    IF progress.is_solved = TRUE THEN
+        RETURN QUERY SELECT FALSE, TRUE, q.points, COALESCE(progress.attempts, 0) AS attempts, 'Question already solved';
+        RETURN;
+    END IF;
+
+    new_attempts := COALESCE(progress.attempts, 0) + 1;
+
+    IF new_attempts > max_attempts THEN
+        RETURN QUERY SELECT FALSE, FALSE, 0, new_attempts AS attempts, 'Maximum attempts reached';
+        RETURN;
+    END IF;
+
+    IF q.answer LIKE '$2%' THEN
+        is_match := crypt(p_submitted_answer, q.answer) = q.answer
+            OR crypt(lower(p_submitted_answer), q.answer) = q.answer;
+    ELSE
+        is_match := lower(p_submitted_answer) = lower(q.answer);
+    END IF;
+
+    INSERT INTO public.team_progress (
+        team_id,
+        question_id,
+        trek_id,
+        attempts,
+        is_solved,
+        points_earned,
+        solved_at,
+        last_attempt_at
+    ) VALUES (
+        p_team_id,
+        p_question_id,
+        q.trek_id,
+        new_attempts,
+        is_match,
+        CASE WHEN is_match THEN q.points ELSE 0 END,
+        CASE WHEN is_match THEN NOW() ELSE NULL END,
+        NOW()
+    )
+    ON CONFLICT (team_id, question_id)
+    DO UPDATE SET
+        attempts = new_attempts,
+        is_solved = is_match,
+        points_earned = CASE WHEN is_match THEN q.points ELSE team_progress.points_earned END,
+        solved_at = CASE WHEN is_match THEN NOW() ELSE team_progress.solved_at END,
+        last_attempt_at = NOW();
+
+    IF is_match THEN
+        PERFORM update_team_score(p_team_id, q.trek_id, q.points);
+        RETURN QUERY SELECT TRUE, TRUE, q.points, new_attempts AS attempts, 'Correct answer! Points awarded.';
+    ELSE
+        RETURN QUERY SELECT TRUE, FALSE, 0, new_attempts AS attempts, 'Incorrect answer. Try again!';
+    END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+GRANT EXECUTE ON FUNCTION public.submit_answer_secure(BIGINT, BIGINT, TEXT) TO anon, authenticated;
 
 -- 9. Create indexes for better performance
 CREATE INDEX IF NOT EXISTS idx_questions_trek ON public.questions(trek_id);
@@ -183,384 +272,226 @@ INSERT INTO public.treks (name, description, icon, display_order) VALUES
 INSERT INTO public.leagues (trek_id, name, unlock_points, display_order, color, description) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 'Bronze', 0, 1, '#CD7F32', 'Beginner level challenges'),
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 'Silver', 500, 2, '#C0C0C0', 'Intermediate challenges'),
-((SELECT id FROM public.treks WHERE name = 'Dev'), 'Gold', 1500, 3, '#FFD700', 'Advanced challenges'),
-((SELECT id FROM public.treks WHERE name = 'Dev'), 'Platinum', 3000, 4, '#E5E4E2', 'Expert level challenges');
+((SELECT id FROM public.treks WHERE name = 'Dev'), 'Gold', 1500, 3, '#FFD700', 'Advanced challenges');
 
 -- DSA Trek Leagues
 INSERT INTO public.leagues (trek_id, name, unlock_points, display_order, color, description) VALUES
 ((SELECT id FROM public.treks WHERE name = 'DSA'), 'Bronze', 0, 1, '#CD7F32', 'Basic data structures'),
 ((SELECT id FROM public.treks WHERE name = 'DSA'), 'Silver', 500, 2, '#C0C0C0', 'Intermediate algorithms'),
-((SELECT id FROM public.treks WHERE name = 'DSA'), 'Gold', 1500, 3, '#FFD700', 'Advanced problems'),
-((SELECT id FROM public.treks WHERE name = 'DSA'), 'Platinum', 3000, 4, '#E5E4E2', 'Competitive level');
+((SELECT id FROM public.treks WHERE name = 'DSA'), 'Gold', 1500, 3, '#FFD700', 'Advanced problems');
 
 -- ML Trek Leagues
 INSERT INTO public.leagues (trek_id, name, unlock_points, display_order, color, description) VALUES
 ((SELECT id FROM public.treks WHERE name = 'ML'), 'Bronze', 0, 1, '#CD7F32', 'ML fundamentals'),
 ((SELECT id FROM public.treks WHERE name = 'ML'), 'Silver', 500, 2, '#C0C0C0', 'Model building'),
-((SELECT id FROM public.treks WHERE name = 'ML'), 'Gold', 1500, 3, '#FFD700', 'Advanced ML'),
-((SELECT id FROM public.treks WHERE name = 'ML'), 'Platinum', 3000, 4, '#E5E4E2', 'Deep learning & research');
+((SELECT id FROM public.treks WHERE name = 'ML'), 'Gold', 1500, 3, '#FFD700', 'Advanced ML');
 
 -- Systems Trek Leagues
 INSERT INTO public.leagues (trek_id, name, unlock_points, display_order, color, description) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 'Bronze', 0, 1, '#CD7F32', 'Basic OS concepts'),
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 'Silver', 500, 2, '#C0C0C0', 'System internals'),
-((SELECT id FROM public.treks WHERE name = 'Systems'), 'Gold', 1500, 3, '#FFD700', 'Advanced systems'),
-((SELECT id FROM public.treks WHERE name = 'Systems'), 'Platinum', 3000, 4, '#E5E4E2', 'System design & architecture');
+((SELECT id FROM public.treks WHERE name = 'Systems'), 'Gold', 1500, 3, '#FFD700', 'Advanced systems');
 -- ============================================================================
 -- 14. Insert Sample Questions
 -- ============================================================================
 
 -- DEV TREK - Bronze League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Bronze'),
- 'HTML Basics', 'What does HTML stand for?', 'What is the full form of HTML?', 'HyperText Markup Language', 50, 'easy', 'It''s the foundation of web pages', 1),
+ 'What is the full form of HTML?', 'HyperText Markup Language', 510, 'easy', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Bronze'),
- 'CSS Color Code', 'Identify the color', 'What color is #FF0000 in CSS?', 'red', 75, 'easy', 'It''s a primary color', 2),
+ 'What color is #FF0000 in CSS?', 'red', 75, 'easy', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Bronze'),
- 'JavaScript Variable', 'Variable declaration', 'Which keyword is used to declare a constant in JavaScript?', 'const', 100, 'easy', 'It cannot be reassigned', 3),
+ 'Which keyword is used to declare a constant in JavaScript?', 'const', 100, 'easy', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Bronze'),
- 'HTTP Status', 'Success status code', 'What HTTP status code indicates success?', '200', 125, 'easy', 'Everything is OK', 4),
+ 'What HTTP status code indicates success?', '200', 125, 'easy', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Bronze'),
- 'Git Command', 'Version control basics', 'What git command is used to save changes?', 'commit', 150, 'easy', 'You do this before pushing', 5);
+ 'What git command is used to save changes?', 'commit', 150, 'easy', 5);
 
 -- DEV TREK - Silver League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Silver'),
- 'React Hook', 'State management', 'What React hook is used for side effects?', 'useEffect', 200, 'medium', 'It runs after render', 1),
+ 'What React hook is used for side effects?', 'useEffect', 2000, 'medium', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Silver'),
- 'REST API', 'HTTP methods', 'Which HTTP method is used to update a resource?', 'PUT', 225, 'medium', 'Not POST or GET', 2),
+ 'Which HTTP method is used to update a resource?', 'PUT', 225, 'medium', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Silver'),
- 'Database Query', 'SQL basics', 'What SQL keyword retrieves data from a database?', 'SELECT', 250, 'medium', 'You need to choose specific data', 3),
+ 'What SQL keyword retrieves data from a database?', 'SELECT', 250, 'medium', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Silver'),
- 'Authentication', 'Web security', 'What does JWT stand for?', 'JSON Web Token', 275, 'medium', 'It''s used for authentication', 4),
+ 'What does JWT stand for?', 'JSON Web Token', 275, 'medium', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Silver'),
- 'Package Manager', 'Node.js ecosystem', 'What command installs all dependencies from package.json?', 'npm install', 300, 'medium', 'Most common npm command', 5);
+ 'What command installs all dependencies from package.json?', 'npm install', 300, 'medium', 5);
 
 -- DEV TREK - Gold League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Gold'),
- 'Async Programming', 'JavaScript promises', 'What keyword is used to wait for a promise in async functions?', 'await', 400, 'hard', 'Used with async', 1),
-
-((SELECT id FROM public.treks WHERE name = 'Dev'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Gold'),
- 'WebSocket', 'Real-time communication', 'What port does WebSocket typically use for secure connections?', '443', 450, 'hard', 'Same as HTTPS', 2),
+ 'What keyword is used to wait for a promise in async functions?', 'await', 400, 'hard', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Gold'),
- 'Docker Container', 'Containerization', 'What file defines a Docker image?', 'Dockerfile', 500, 'hard', 'No extension needed', 3),
+ 'What port does WebSocket typically use for secure connections?', '443', 450, 'hard', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Gold'),
- 'GraphQL', 'API query language', 'In GraphQL, what is used to modify data?', 'mutation', 550, 'hard', 'Not query', 4),
+ 'What file defines a Docker image?', 'Dockerfile', 500, 'hard', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Gold'),
- 'CI/CD Pipeline', 'DevOps', 'What does CI stand for in CI/CD?', 'Continuous Integration', 600, 'hard', 'Automated testing and merging', 5);
-
--- DEV TREK - Platinum League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
-((SELECT id FROM public.treks WHERE name = 'Dev'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Platinum'),
- 'Microservices', 'Architecture pattern', 'What pattern is used for service discovery in microservices?', 'Service Registry', 750, 'expert', 'Like a phone book for services', 1),
+ 'In GraphQL, what is used to modify data?', 'mutation', 550, 'hard', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Platinum'),
- 'OAuth 2.0', 'Advanced auth', 'What grant type is most secure for web apps?', 'Authorization Code', 800, 'expert', 'Uses a code exchange', 2),
-
-((SELECT id FROM public.treks WHERE name = 'Dev'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Platinum'),
- 'Server-Side Rendering', 'Performance optimization', 'What Next.js function is used for SSR?', 'getServerSideProps', 850, 'expert', 'Runs on every request', 3),
-
-((SELECT id FROM public.treks WHERE name = 'Dev'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Platinum'),
- 'WebAssembly', 'Low-level web', 'What is the file extension for WebAssembly binaries?', 'wasm', 900, 'expert', 'Four letters', 4),
-
-((SELECT id FROM public.treks WHERE name = 'Dev'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Platinum'),
- 'Kubernetes', 'Container orchestration', 'What is the smallest deployable unit in Kubernetes?', 'Pod', 1000, 'expert', 'Can contain multiple containers', 5);
-
--- ============================================================================
--- DSA TREK - Bronze League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Bronze'),
- 'Array Basics', 'Data structure fundamentals', 'What is the time complexity of accessing an array element by index?', 'O(1)', 50, 'easy', 'It''s constant time', 1),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Bronze'),
- 'Stack Operation', 'LIFO structure', 'What operation removes an element from a stack?', 'pop', 75, 'easy', 'Opposite of push', 2),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Bronze'),
- 'Queue Principle', 'FIFO structure', 'What does FIFO stand for?', 'First In First Out', 100, 'easy', 'Like a line at a store', 3),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Bronze'),
- 'Linked List', 'Node-based structure', 'What does each node in a linked list contain?', 'data and pointer', 125, 'easy', 'Two main components', 4),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Bronze'),
- 'Binary Search', 'Search algorithm', 'What type of array does binary search require?', 'sorted', 150, 'easy', 'Elements must be in order', 5);
-
--- DSA TREK - Silver League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Silver'),
- 'Tree Traversal', 'Binary tree', 'What traversal visits root before children?', 'preorder', 200, 'medium', 'Root is first', 1),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Silver'),
- 'Hash Table', 'Hash-based structure', 'What is the average time complexity of hash table lookup?', 'O(1)', 225, 'medium', 'Very fast average case', 2),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Silver'),
- 'Sorting Algorithm', 'Efficient sorting', 'What sorting algorithm has O(n log n) time complexity?', 'mergesort', 250, 'medium', 'Divide and conquer', 3),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Silver'),
- 'Graph Representation', 'Graph data structure', 'What are the two main ways to represent a graph?', 'adjacency matrix and adjacency list', 275, 'medium', 'Matrix or list', 4),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Silver'),
- 'Heap Property', 'Binary heap', 'In a max heap, what relationship exists between parent and child?', 'parent greater than children', 300, 'medium', 'Max means maximum at top', 5);
-
--- DSA TREK - Gold League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Gold'),
- 'Dynamic Programming', 'Optimization technique', 'What principle allows DP to work efficiently?', 'optimal substructure', 400, 'hard', 'Breaking into smaller problems', 1),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Gold'),
- 'Graph Algorithm', 'Shortest path', 'What algorithm finds shortest path in weighted graphs?', 'Dijkstra', 450, 'hard', 'Named after Dutch computer scientist', 2),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Gold'),
- 'Trie Data Structure', 'String search', 'What is another name for a Trie?', 'prefix tree', 500, 'hard', 'Used for string prefixes', 3),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Gold'),
- 'Balanced Tree', 'Self-balancing BST', 'What tree structure guarantees O(log n) operations?', 'AVL tree', 550, 'hard', 'Named after two inventors', 4),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Gold'),
- 'Backtracking', 'Recursive technique', 'What problem is commonly solved with backtracking?', 'N-Queens', 600, 'hard', 'Chess board puzzle', 5);
-
--- DSA TREK - Platinum League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Platinum'),
- 'Advanced Graph', 'Network flow', 'What algorithm solves maximum flow problem?', 'Ford-Fulkerson', 750, 'expert', 'Used in network optimization', 1),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Platinum'),
- 'String Algorithm', 'Pattern matching', 'What is the time complexity of KMP algorithm?', 'O(n+m)', 800, 'expert', 'Linear time pattern matching', 2),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Platinum'),
- 'Segment Tree', 'Range query', 'What is the height of a segment tree for n elements?', 'log n', 850, 'expert', 'Tree height is logarithmic', 3),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Platinum'),
- 'Suffix Array', 'String processing', 'What structure can be built from suffix array in O(n)?', 'LCP array', 900, 'expert', 'Longest Common Prefix', 4),
-
-((SELECT id FROM public.treks WHERE name = 'DSA'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'DSA') AND name = 'Platinum'),
- 'Complexity Theory', 'NP-Complete', 'What problem class is travelling salesman?', 'NP-Complete', 1000, 'expert', 'Hard to solve, easy to verify', 5);
+ (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Dev') AND name = 'Gold'),
+ 'What does CI stand for in CI/CD?', 'Continuous Integration', 600, 'hard', 5);
 
 -- ============================================================================
 -- ML TREK - Bronze League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Bronze'),
- 'ML Basics', 'Supervised learning', 'What type of ML uses labeled data?', 'supervised', 50, 'easy', 'Teacher provides answers', 1),
+ 'What type of ML uses labeled data?', 'supervised', 50, 'easy', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Bronze'),
- 'Linear Regression', 'Prediction algorithm', 'What does linear regression predict?', 'continuous values', 75, 'easy', 'Numbers, not categories', 2),
+ 'What does linear regression predict?', 'continuous values', 75, 'easy', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Bronze'),
- 'Classification', 'Categorical prediction', 'What algorithm is used for binary classification?', 'logistic regression', 100, 'easy', 'Despite name, used for classification', 3),
+ 'What algorithm is used for binary classification?', 'logistic regression', 100, 'easy', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Bronze'),
- 'Training Data', 'Dataset splitting', 'What percentage is typically used for training data?', '80', 125, 'easy', 'Most common split is 80-20', 4),
+ 'What percentage is typically used for training data?', '80', 125, 'easy', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Bronze'),
- 'Overfitting', 'Model problem', 'What happens when a model learns training data too well?', 'overfitting', 150, 'easy', 'Too specific to training data', 5);
+ 'What happens when a model learns training data too well?', 'overfitting', 150, 'easy', 5);
 
 -- ML TREK - Silver League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Silver'),
- 'Neural Network', 'Deep learning basics', 'What activation function is most common in hidden layers?', 'ReLU', 200, 'medium', 'Rectified Linear Unit', 1),
+ 'What activation function is most common in hidden layers?', 'ReLU', 200, 'medium', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Silver'),
- 'Gradient Descent', 'Optimization', 'What does gradient descent minimize?', 'loss function', 225, 'medium', 'Error or cost', 2),
+ 'What does gradient descent minimize?', 'loss function', 225, 'medium', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Silver'),
- 'Decision Tree', 'Tree-based model', 'What metric measures node impurity?', 'Gini', 250, 'medium', 'Gini index or entropy', 3),
+ 'What metric measures node impurity?', 'Gini', 250, 'medium', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Silver'),
- 'Clustering', 'Unsupervised learning', 'What algorithm is used for clustering?', 'K-Means', 275, 'medium', 'K number of clusters', 4),
+ 'What algorithm is used for clustering?', 'K-Means', 275, 'medium', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Silver'),
- 'Regularization', 'Prevent overfitting', 'What are the two main types of regularization?', 'L1 and L2', 300, 'medium', 'Lasso and Ridge', 5);
+ 'What are the two main types of regularization?', 'L1 and L2', 300, 'medium', 5);
 
 -- ML TREK - Gold League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Gold'),
- 'CNN Architecture', 'Computer vision', 'What layer reduces spatial dimensions in CNN?', 'pooling', 400, 'hard', 'Max pooling or average pooling', 1),
-
-((SELECT id FROM public.treks WHERE name = 'ML'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Gold'),
- 'RNN Problem', 'Sequential data', 'What problem do LSTMs solve in RNNs?', 'vanishing gradient', 450, 'hard', 'Gradient disappears over time', 2),
+ 'What layer reduces spatial dimensions in CNN?', 'pooling', 400, 'hard', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Gold'),
- 'Ensemble Learning', 'Combining models', 'What technique combines multiple weak learners?', 'boosting', 500, 'hard', 'AdaBoost, XGBoost', 3),
+ 'What problem do LSTMs solve in RNNs?', 'vanishing gradient', 450, 'hard', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Gold'),
- 'Attention Mechanism', 'Transformer architecture', 'What mechanism allows models to focus on relevant parts?', 'attention', 550, 'hard', 'Key component of transformers', 4),
+ 'What technique combines multiple weak learners?', 'boosting', 500, 'hard', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Gold'),
- 'Transfer Learning', 'Pre-trained models', 'What large model is used for NLP tasks?', 'BERT', 600, 'hard', 'Bidirectional Encoder Representations', 5);
-
--- ML TREK - Platinum League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
-((SELECT id FROM public.treks WHERE name = 'ML'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Platinum'),
- 'GAN Architecture', 'Generative models', 'What are the two networks in a GAN?', 'generator and discriminator', 750, 'expert', 'One creates, one judges', 1),
+ 'What mechanism allows models to focus on relevant parts?', 'attention', 550, 'hard', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'ML'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Platinum'),
- 'Reinforcement Learning', 'RL fundamentals', 'What is the reward signal called in RL?', 'return', 800, 'expert', 'Cumulative reward', 2),
-
-((SELECT id FROM public.treks WHERE name = 'ML'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Platinum'),
- 'AutoML', 'Automated machine learning', 'What process searches for best hyperparameters?', 'hyperparameter tuning', 850, 'expert', 'Grid search or random search', 3),
-
-((SELECT id FROM public.treks WHERE name = 'ML'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Platinum'),
- 'Vision Transformer', 'Modern architecture', 'What does ViT divide images into?', 'patches', 900, 'expert', 'Image patches as tokens', 4),
-
-((SELECT id FROM public.treks WHERE name = 'ML'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Platinum'),
- 'Large Language Model', 'State of the art', 'What architecture is GPT based on?', 'transformer', 1000, 'expert', 'Attention is all you need', 5);
+ (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'ML') AND name = 'Gold'),
+ 'What large model is used for NLP tasks?', 'BERT', 600, 'hard', 5);
 
 -- ============================================================================
 -- SYSTEMS TREK - Bronze League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
- 'OS Basics', 'Operating system fundamentals', 'What is the core of an operating system called?', 'kernel', 50, 'easy', 'The central component', 1),
+ 'What is the core of an operating system called?', 'kernel', 50, 'easy', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
- 'Process vs Thread', 'Execution units', 'What is lighter than a process?', 'thread', 75, 'easy', 'Shares memory space', 2),
+ 'What is lighter than a process?', 'thread', 75, 'easy', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
- 'Memory Hierarchy', 'Storage levels', 'What is the fastest type of memory?', 'cache', 100, 'easy', 'Closer to CPU than RAM', 3),
+ 'What is the fastest type of memory?', 'cache', 100, 'easy', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
- 'File System', 'Storage organization', 'What structure organizes files hierarchically?', 'directory tree', 125, 'easy', 'Folders within folders', 4),
+ 'What structure organizes files hierarchically?', 'directory tree', 125, 'easy', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
- 'CPU Scheduling', 'Process management', 'What algorithm gives each process equal CPU time?', 'Round Robin', 150, 'easy', 'Takes turns', 5);
+ 'What algorithm gives each process equal CPU time?', 'Round Robin', 150, 'easy', 5);
 
 -- SYSTEMS TREK - Silver League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
- 'Virtual Memory', 'Memory management', 'What technique allows using disk as RAM?', 'paging', 200, 'medium', 'Swapping pages', 1),
+ 'What technique allows using disk as RAM?', 'paging', 200, 'medium', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
- 'Deadlock', 'Concurrency problem', 'How many conditions must hold for deadlock?', '4', 225, 'medium', 'Coffman conditions', 2),
+ 'How many conditions must hold for deadlock?', '4', 225, 'medium', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
- 'Interrupt Handling', 'Hardware signals', 'What mechanism handles asynchronous events?', 'interrupt', 250, 'medium', 'Hardware or software signal', 3),
+ 'What mechanism handles asynchronous events?', 'interrupt', 250, 'medium', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
- 'IPC', 'Inter-process communication', 'What mechanism allows processes to share data?', 'shared memory', 275, 'medium', 'Common memory region', 4),
+ 'What mechanism allows processes to share data?', 'shared memory', 275, 'medium', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
- 'Disk Scheduling', 'I/O optimization', 'What algorithm moves disk head like an elevator?', 'SCAN', 300, 'medium', 'Goes up and down', 5);
+ 'What algorithm moves disk head like an elevator?', 'SCAN', 300, 'medium', 5);
 
 -- SYSTEMS TREK - Gold League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
- 'Page Replacement', 'Virtual memory algorithm', 'What algorithm replaces the least recently used page?', 'LRU', 400, 'hard', 'Least Recently Used', 1),
-
-((SELECT id FROM public.treks WHERE name = 'Systems'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
- 'Synchronization', 'Concurrent access', 'What primitive provides mutual exclusion?', 'mutex', 450, 'hard', 'Mutual exclusion lock', 2),
+ 'What algorithm replaces the least recently used page?', 'LRU', 400, 'hard', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
- 'File System Implementation', 'Storage structure', 'What structure tracks free disk blocks?', 'bitmap', 500, 'hard', 'Array of bits', 3),
+ 'What primitive provides mutual exclusion?', 'mutex', 450, 'hard', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
- 'Memory Segmentation', 'Memory division', 'What table maps logical to physical addresses?', 'segment table', 550, 'hard', 'Maps segments', 4),
+ 'What structure tracks free disk blocks?', 'bitmap', 500, 'hard', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
- 'Context Switch', 'Process switching', 'What is saved during context switch?', 'PCB', 600, 'hard', 'Process Control Block', 5);
-
--- SYSTEMS TREK - Platinum League Questions
-INSERT INTO public.questions (trek_id, league_id, title, description, question_text, answer, points, difficulty, hint, display_order) VALUES
-((SELECT id FROM public.treks WHERE name = 'Systems'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Platinum'),
- 'RAID Configuration', 'Redundant storage', 'What RAID level provides disk mirroring?', 'RAID 1', 750, 'expert', 'Exact copy on another disk', 1),
+ 'What table maps logical to physical addresses?', 'segment table', 550, 'hard', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Platinum'),
- 'Cache Coherence', 'Multiprocessor systems', 'What protocol maintains cache consistency?', 'MESI', 800, 'expert', 'Modified, Exclusive, Shared, Invalid', 2),
+ (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
+ 'What is saved during context switch?', 'PCB', 600, 'hard', 5);
 
-((SELECT id FROM public.treks WHERE name = 'Systems'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Platinum'),
- 'Linux Kernel', 'System internals', 'What system call creates a new process?', 'fork', 850, 'expert', 'Creates child process', 3),
-
-((SELECT id FROM public.treks WHERE name = 'Systems'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Platinum'),
- 'Memory Mapped I/O', 'I/O techniques', 'What technique maps files to memory addresses?', 'mmap', 900, 'expert', 'Maps files into virtual memory', 4),
-
-((SELECT id FROM public.treks WHERE name = 'Systems'), 
- (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Platinum'),
- 'Distributed Systems', 'Consistency models', 'What consensus algorithm tolerates Byzantine faults?', 'PBFT', 1000, 'expert', 'Practical Byzantine Fault Tolerance', 5);

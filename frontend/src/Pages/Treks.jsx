@@ -1,16 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import supabase from '../config/supabaseClient';
 import { useCookies } from 'react-cookie';
 import { motion } from 'framer-motion';
-import { Code, Brain, Bot, Cpu, Lock, Trophy, Target } from 'lucide-react';
-
-const trekIcons = {
-  'Dev': Code,
-  'DSA': Brain,
-  'ML': Bot,
-  'Systems': Cpu
-};
+import FloatingIsland from '../components/FloatingIsland';
+import ConnectingPaths from '../components/ConnectingPaths';
 
 export default function Treks() {
   const [cookies] = useCookies(['userId']);
@@ -62,8 +56,33 @@ export default function Treks() {
   };
 
   const handleTrekClick = (trek) => {
-    navigate(`/trek/${trek.name.toLowerCase()}`, { state: { trekId: trek.id } });
+    const slug = trek.name === 'ML' ? 'cp' : trek.name.toLowerCase();
+    navigate(`/trek/${slug}`, { state: { trekId: trek.id } });
   };
+
+  const islands = useMemo(() => {
+    const positions = {
+      Dev: { x: 16, y: 28 },
+      ML: { x: 44, y: 28 },
+      DSA: { x: 26, y: 62 },
+      Systems: { x: 64, y: 62 }
+    };
+
+    return treks
+      .filter((trek) => ['Dev', 'DSA', 'ML', 'Systems'].includes(trek.name))
+      .map((trek, index) => {
+        const pos = positions[trek.name] || { x: 10 + index * 20, y: 30 + index * 10 };
+        const label = trek.name;
+        return {
+          id: trek.id,
+          name: trek.name,
+          label,
+          x: pos.x,
+          y: pos.y,
+          image: '/221b.png'
+        };
+      });
+  }, [treks]);
 
   if (loading) {
     return (
@@ -81,109 +100,36 @@ export default function Treks() {
   }
 
   return (
-    <div className="min-h-screen" style={{
-      backgroundImage: `linear-gradient(to bottom, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.75)), url('/img.jpg')`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-      backgroundAttachment: 'fixed'
-    }}>
-      <div className="max-w-7xl mx-auto py-12 px-4 mt-8">
-        {/* Header - Detective Theme */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-16"
-        >
-          <h1 className="text-6xl font-bold mb-4 font-serif" style={{ color: '#D4AF37' }}>
-            The Investigation Paths
-          </h1>
-          <p className="text-xl text-amber-200 font-serif italic">
-            "Every great detective follows a trail of clues..."
-          </p>
-        </motion.div>
+    <div className="sherlock-background bg-[url('https://static.vecteezy.com/system/resources/previews/036/105/309/non_2x/ai-generated-vintage-map-of-the-world-on-the-old-paper-background-sepia-tone-ai-generated-free-photo.jpg')] bg-no-repeat bg-cover bg-center object-cover relative min-h-screen">
+      <div className="absolute inset-0 bg-black bg-opacity-40" />
 
-        {/* Trek Cards Grid - Matching Map style */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {treks.map((trek, index) => {
-            const Icon = trekIcons[trek.name] || Code;
-            const points = trekProgress[trek.id]?.total_points || 0;
-            const questionsSolved = trekProgress[trek.id]?.questions_solved || 0;
-            
-            return (
-              <motion.div
-                key={trek.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                onClick={() => handleTrekClick(trek)}
-                className="cursor-pointer group"
-              >
-                <div className="relative overflow-hidden bg-gradient-to-b from-stone-900/70 to-stone-950/70 
-                               backdrop-blur-md border border-amber-900/40 rounded-xl 
-                               hover:border-amber-500/60 hover:shadow-2xl hover:shadow-amber-900/20
-                               transition-all duration-500 p-6 h-full">
-                  {/* Decorative corners */}
-                  <div className="absolute top-0 left-0 w-20 h-20 border-l-2 border-t-2 border-amber-800/30 rounded-tl-2xl" />
-                  <div className="absolute bottom-0 right-0 w-20 h-20 border-r-2 border-b-2 border-amber-800/30 rounded-br-2xl" />
-                  
-                  {/* Trek Icon */}
-                  <div className="flex justify-center mb-6 relative z-10">
-                    <div className="w-24 h-24 rounded-full bg-gradient-to-br from-amber-900/50 to-amber-950/50 
-                                  border-2 border-amber-700/50 flex items-center justify-center
-                                  group-hover:border-amber-500 group-hover:shadow-lg group-hover:shadow-amber-600/50
-                                  transition-all duration-500">
-                      <Icon className="w-12 h-12 text-amber-500 group-hover:text-amber-400 transition-colors" />
-                    </div>
-                  </div>
+      <main className="relative z-10 h-screen">
+        <ConnectingPaths islands={islands} unlockedLevel={islands.length} />
 
-                  {/* Trek Name */}
-                  <h2 className="text-2xl font-bold text-amber-500 text-center mb-3 font-serif group-hover:text-amber-400 transition-colors">
-                    {trek.name}
-                  </h2>
+        {islands.map((island) => ( 
+          <FloatingIsland
+            key={island.id}
+            {...island}
+            isUnlocked={true}
+            backgroundImage={island.image}
+            openModal={false}
+            showLabel={true}
+            label={island.label}
+            onClick={() => {
+              const trek = treks.find((t) => t.id === island.id);
+              if (trek) handleTrekClick(trek);
+            }}
+          />
+        ))}
+      </main>
 
-                  {/* Trek Description */}
-                  <p className="text-amber-200/70 text-sm text-center mb-6 min-h-[40px] font-serif italic">
-                    {trek.description}
-                  </p>
-
-                  {/* Progress Stats */}
-                  <div className="space-y-3 mt-4 mb-4">
-                    <div className="flex items-center justify-between text-sm bg-black/30 rounded-lg px-3 py-2">
-                      <span className="text-amber-300/70 font-serif">Points:</span>
-                      <span className="text-amber-400 font-bold flex items-center gap-1">
-                        <Trophy className="w-4 h-4 text-amber-500" />
-                        {points}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm bg-black/30 rounded-lg px-3 py-2">
-                      <span className="text-amber-300/70 font-serif">Solved:</span>
-                      <span className="text-amber-400 font-bold flex items-center gap-1">
-                        <Target className="w-4 h-4 text-amber-500" />
-                        {questionsSolved}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Start Button */}
-                  <button className="w-full mt-4 py-3 rounded-lg bg-gradient-to-r from-amber-900/80 to-amber-800/80 
-                                   text-amber-100 font-bold font-serif border border-amber-700/50
-                                   hover:from-amber-800 hover:to-amber-700 hover:border-amber-500
-                                   hover:shadow-lg hover:shadow-amber-600/30
-                                   transition-all duration-300">
-                    {points > 0 ? 'Continue Investigation' : 'Begin Trek'}
-                  </button>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-
+      <div className="relative z-10 max-w-7xl mx-auto px-4 pb-16">
         {/* Progress Summary - Detective Theme */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
-          className="mt-16 bg-gradient-to-b from-stone-900/70 to-stone-950/70 
+          className="mt-8 bg-gradient-to-b from-stone-900/70 to-stone-950/70 
                    backdrop-blur-md border border-amber-900/40 rounded-xl p-8 relative overflow-hidden"
         >
           <div className="absolute inset-0">

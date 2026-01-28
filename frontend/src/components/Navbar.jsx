@@ -20,7 +20,6 @@ function Navbar() {
   const menuItems = [
     { name: 'Home', path: '/sherlock', icon: HomeIcon },
     { name: 'Treks', path: '/treks', icon: MapIcon },
-    { name: 'Map', path: '/level', icon: MapPin },
     { name: 'Leaderboard', path: '/leaderboard', icon: Trophy },
     { name: 'Rules', path: '/rules', icon: ScrollText },
     { name: 'FAQ', path: '/faq', icon: HelpCircleIcon },

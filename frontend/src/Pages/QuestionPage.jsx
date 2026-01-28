@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import questionsData from '../data/questions.json';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCookies } from 'react-cookie';
 import { toast } from 'react-toastify';
 import supabase from '../config/supabaseClient';
-import { initializeProgress, updateAttempt, getProgress, MAX_ATTEMPTS } from '../utils/progressHandler';
-import { updateTeamProgress, getTeamProgress, handleQuestionAttempt, checkQuestionStatus } from '../config/supabaseClient';
-import bcrypt from 'bcryptjs';
+import { MAX_ATTEMPTS } from '../utils/progressHandler';
+import { checkQuestionStatus } from '../config/supabaseClient';
 
 function QuestionPage() {
   const [cookies] = useCookies(['userId']);
@@ -19,7 +17,6 @@ function QuestionPage() {
   const [showError, setShowError] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [isSolved, setIsSolved] = useState(false);
-  const [showHint, setShowHint] = useState(false);
 
   useEffect(() => {
     const checkProgress = async () => {
@@ -46,23 +43,27 @@ function QuestionPage() {
     setIsSubmitting(true);
 
     try {
-      // Hash user input and compare with stored hash
-      const isCorrect = await bcrypt.compare(answer.trim().toLowerCase(), question.answer);
-      const result = await handleQuestionAttempt(
-        cookies.userId, 
-        questionId, 
-        isCorrect, 
-        isCorrect ? question.points : 0
-      );
+      const { data, error } = await supabase.rpc('submit_answer_secure', {
+        p_team_id: cookies.userId,
+        p_question_id: Number(questionId),
+        p_submitted_answer: answer.trim()
+      });
 
-      if (result.error) {
-        toast.error(result.error);
+      if (error) {
+        toast.error('Error submitting answer');
         return;
       }
 
-      setAttempts(result.attempts);
+      const result = Array.isArray(data) ? data[0] : data;
 
-      if (isCorrect) {
+      if (!result?.success) {
+        toast.error(result?.message || 'Error submitting answer');
+        return;
+      }
+
+      setAttempts(result.attempts ?? attempts + 1);
+
+      if (result.is_correct) {
         setIsSolved(true);
         toast.success('Correct! Well done!');
         setTimeout(() => navigate('/level'), 2000);
@@ -113,9 +114,9 @@ function QuestionPage() {
         >
           ← Back to Chapter {chapterId}
         </button>
-        <h1 className="text-4xl font-bold mb-4">{question.title}</h1>
+        <h1 className="text-4xl font-bold mb-4">Question</h1>
         <div className="bg-stone-900/70 p-4 sm:p-6 rounded-lg mb-8 backdrop-blur-sm">
-          <p className="text-stone-200 text-sm sm:text-base">{question.description}</p>
+          <p className="text-stone-200 text-sm sm:text-base">{question.question_text}</p>
         </div>
         <motion.form 
           onSubmit={handleSubmit} 
@@ -143,13 +144,6 @@ function QuestionPage() {
             >
               Submit Answer
             </button>
-            <button
-              type="button"
-              onClick={() => setShowHint(!showHint)}
-              className="text-blue-500 hover:underline"
-            >
-              {showHint ? 'Hide Hint' : 'Show Hint'}
-            </button>
           </div>
           <div className="mt-4">
             <div className="flex justify-between text-sm text-stone-400">
@@ -167,12 +161,6 @@ function QuestionPage() {
             </div>
           </div>
         </motion.form>
-        {showHint && (
-          <div className="mt-4 p-4 bg-yellow-600 rounded">
-            <p className="font-bold">Hint:</p>
-            <p>{question.hint}</p>
-          </div>
-        )}
         {feedback && (
           <div className={`mt-4 p-4 rounded ${feedback.includes('Correct') ? 'bg-green-600' : 'bg-red-600'}`}>
             {feedback}

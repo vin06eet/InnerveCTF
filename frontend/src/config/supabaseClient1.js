@@ -5,16 +5,53 @@ const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY
 );
 
-export const fetchLeaderboardData = async (searchQuery = '') => {
+export const fetchLeaderboardData = async (searchQuery = '', trekId = null, limit = 10) => {
   try {
+    if (trekId) {
+      let query = supabase
+        .from('trek_progress')
+        .select(`
+          id,
+          team_id,
+          trek_id,
+          total_points,
+          questions_solved,
+          users!inner(team_name),
+          treks!inner(name)
+        `)
+        .eq('trek_id', trekId)
+        .order('total_points', { ascending: false })
+        .limit(limit);
+
+      if (searchQuery) {
+        query = query.ilike('users.team_name', `%${searchQuery}%`);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      return {
+        data: (data || []).map(entry => ({
+          id: entry.id,
+          team_name: entry.users.team_name,
+          total_score: entry.total_points || 0,
+          questions_solved: entry.questions_solved || 0,
+          trek_name: entry.treks?.name
+        }))
+      };
+    }
+
     let query = supabase
       .from('leaderboard')
       .select(`
-        *,
+        id,
+        team_id,
+        total_score,
+        questions_solved,
         users!inner(team_name)
       `)
       .order('total_score', { ascending: false })
-      .order('last_submission_at', { ascending: true });
+      .limit(limit);
     
     if (searchQuery) {
       query = query.ilike('users.team_name', `%${searchQuery}%`);
@@ -24,7 +61,7 @@ export const fetchLeaderboardData = async (searchQuery = '') => {
     if (error) throw error;
     
     return { 
-      data: data.map(entry => ({
+      data: (data || []).map(entry => ({
         id: entry.id,
         team_name: entry.users.team_name,
         total_score: entry.total_score || 0,
