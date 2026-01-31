@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS questions (
   league_id BIGINT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
   title VARCHAR(200) NOT NULL,
   description TEXT NOT NULL,
-  answer TEXT NOT NULL, -- Store the correct answer (hashed)
+  answer TEXT NOT NULL, -- Store the correct answer as bcrypt hash (use hashAllFlags utility)
   points INTEGER NOT NULL DEFAULT 0,
   hints TEXT[], -- Array of hints
   display_order INTEGER DEFAULT 1,
