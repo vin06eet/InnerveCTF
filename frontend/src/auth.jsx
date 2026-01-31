@@ -184,11 +184,11 @@ function ContestPage() {
   const isButtonEnabled = () => {
     const now = new Date();
 
-    // Start: Jan 12, 00:00 local time
-    const start = new Date('2026-01-12T00:00:00');
+    // Start: Feb 8, 00:00 local time
+    const start = new Date('2026-02-08T00:00:00');
 
-    // End: Feb 11, 23:59:59 local time
-    const end = new Date('2026-02-11T23:59:59');
+    // End: Feb 9, 23:59:59 local time
+    const end = new Date('2026-02-09T23:59:59');
 
     return now >= start && now <= end;
   };

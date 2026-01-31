@@ -67,7 +67,7 @@ export default function About() {
                   <div className="absolute inset-0 rounded-full bg-gradient-to-t from-stone-900/50 to-transparent"></div>
                 </div>
                 <h1 className="text-3xl font-bold font-serif text-amber-100 mb-4">Suyash Nahar</h1>
-                <p className="text-amber-100/80">EEE 2nd Year | IET Cipher Member</p>
+                <p className="text-amber-100/80">EEE 3nd Year | IET Cipher</p>
                 <div className="p-6 bg-stone-900/50 rounded-lg border border-stone-800/30">
                   <h2 className="text-xl font-bold text-amber-300 mb-4">About Me</h2>
                   <p className="text-amber-100/80 leading-relaxed">
@@ -163,7 +163,7 @@ export default function About() {
                   <div className="absolute inset-0 rounded-full bg-gradient-to-t from-stone-900/50 to-transparent"></div>
                 </div>
                 <h1 className="text-3xl font-bold font-serif text-amber-100 mb-4">Srishti Kumari</h1>
-                <p className="text-amber-100/80">CSE 2nd Year | IET Cipher Member</p>
+                <p className="text-amber-100/80">CSE 3nd Year | IET Cipher</p>
                 <div className="p-6 bg-stone-900/50 rounded-lg border border-stone-800/30">
                   <h2 className="text-xl font-bold text-amber-300 mb-4">About Me</h2>
                   <p className="text-amber-100/80 leading-relaxed">
@@ -250,7 +250,7 @@ export default function About() {
                   <div className="absolute inset-0 rounded-full bg-gradient-to-t from-stone-900/50 to-transparent"></div>
                 </div>
                 <h1 className="text-3xl font-bold font-serif text-amber-100 mb-4">Anshi Sachan</h1>
-                <p className="text-amber-100/80">IT 2nd Year | IET Cipher Member</p>
+                <p className="text-amber-100/80">IT 3rd Year | IET Cipher</p>
                 <div className="p-6 bg-stone-900/50 rounded-lg border border-stone-800/30">
                   <h2 className="text-xl font-bold text-amber-300 mb-4">About Me</h2>
                   <p className="text-amber-100/80 leading-relaxed">
