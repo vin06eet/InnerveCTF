@@ -3,11 +3,12 @@ import supabase from "../config/supabaseClient";
 import { PipetteIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, XCircle, Lock, Brain, Award, Clock } from 'lucide-react';
+import { toast } from 'react-toastify';
 
 // Define MAX_ATTEMPTS at the top level
 const MAX_ATTEMPTS = 25;
 
-function Questions({ chapterId, onQuestionSelect, teamId }) {
+function Questions({ chapterId, trekId, leagueId, onQuestionSelect, teamId }) {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,17 +45,27 @@ function Questions({ chapterId, onQuestionSelect, teamId }) {
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
-        // Only proceed if we have both chapterId and teamId
-        if (!chapterId || !teamId) {
+        // Support both old chapter-based and new trek/league-based systems
+        const hasChapterId = chapterId;
+        const hasTrekLeague = trekId && leagueId;
+        
+        if ((!hasChapterId && !hasTrekLeague) || !teamId) {
           setLoading(false);
           return;
         }
 
-        // First fetch questions
-        const { data: questionsData, error: questionsError } = await supabase
+        let query = supabase
           .from("questions")
-          .select("*, chapter_name")
-          .eq("chapter_id", chapterId);
+          .select("id, trek_id, league_id, question_text, points, difficulty, display_order");
+        
+        // Use new trek/league system if available, otherwise fall back to chapter
+        if (hasTrekLeague) {
+          query = query.eq("trek_id", trekId).eq("league_id", leagueId);
+        } else if (hasChapterId) {
+          query = query.eq("chapter_id", chapterId);
+        }
+
+        const { data: questionsData, error: questionsError } = await query.order('display_order');
 
         if (questionsError) throw questionsError;
 
@@ -90,7 +101,7 @@ function Questions({ chapterId, onQuestionSelect, teamId }) {
     };
 
     fetchQuestions();
-  }, [chapterId, teamId]);
+  }, [chapterId, trekId, leagueId, teamId]);
 
   if (loading) {
     return (
@@ -128,7 +139,7 @@ function Questions({ chapterId, onQuestionSelect, teamId }) {
             >
               <div className="p-3">
                 <div className="flex justify-between items-start mb-1">
-                  <h4 className="font-bold text-sm text-amber-100/90">{question.title}</h4>
+                  <h4 className="font-bold text-sm text-amber-100/90">{question.question_text}</h4>
                   {question.is_solved ? (
                     <CheckCircle2 className="text-green-400 w-4 h-4" />
                   ) : (

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { fetchLeaderboardData } from '../config/supabaseClient1';
+import supabase from '../config/supabaseClient';
 import { Trophy, PipetteIcon, Medal, GraduationCap, Crown, Search } from 'lucide-react';
+import { Spinner } from './ui/8bit/spinner';
 
 const LeaderboardRow = ({ rank, name, score, delay }) => {
   const getRankStyles = (rank) => {
@@ -75,10 +77,12 @@ const Leaderboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null); // Track errors
   const [searchQuery, setSearchQuery] = useState('');
+  const [treks, setTreks] = useState([]);
+  const [selectedTrekId, setSelectedTrekId] = useState(null); // null = overall
 
-  const fetchLeaderboard = async (query = '') => {
+  const fetchLeaderboard = async (query = '', trekId = null) => {
     setLoading(true);
-    const { data, error } = await fetchLeaderboardData(query);
+    const { data, error } = await fetchLeaderboardData(query, trekId, 10);
 
     if (error) {
       setError(error);
@@ -90,12 +94,27 @@ const Leaderboard = () => {
   };
 
   useEffect(() => {
+    const fetchTreks = async () => {
+      const { data, error } = await supabase
+        .from('treks')
+        .select('id, name, display_order')
+        .order('display_order');
+
+      if (!error) {
+        setTreks(data || []);
+      }
+    };
+
+    fetchTreks();
+  }, []);
+
+  useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
-      fetchLeaderboard(searchQuery);
+      fetchLeaderboard(searchQuery, selectedTrekId);
     }, 300);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [searchQuery]);
+  }, [searchQuery, selectedTrekId]);
 
   const getBorderClass = (position) => {
     switch(position) {
@@ -127,6 +146,31 @@ const Leaderboard = () => {
           </div>
           
           <div className="px-6 py-4">
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+              <button
+                onClick={() => setSelectedTrekId(null)}
+                className={`px-4 py-2 rounded-full text-sm font-medium border transition-all ${
+                  selectedTrekId === null
+                    ? 'bg-amber-800/60 text-amber-100 border-amber-500/60'
+                    : 'bg-stone-800/40 text-stone-300 border-stone-700/40 hover:bg-stone-800/70'
+                }`}
+              >
+                Overall
+              </button>
+              {treks.map((trek) => (
+                <button
+                  key={trek.id}
+                  onClick={() => setSelectedTrekId(trek.id)}
+                  className={`px-4 py-2 rounded-full text-sm font-medium border transition-all ${
+                    selectedTrekId === trek.id
+                      ? 'bg-amber-800/60 text-amber-100 border-amber-500/60'
+                      : 'bg-stone-800/40 text-stone-300 border-stone-700/40 hover:bg-stone-800/70'
+                  }`}
+                >
+                  {trek.name}
+                </button>
+              ))}
+            </div>
             <div className="relative">
               <input
                 type="text"
@@ -145,7 +189,7 @@ const Leaderboard = () => {
               animate={{ opacity: 1 }}
               className="py-12 text-center"
             >
-              <PipetteIcon className="w-8 h-8 text-amber-400 mx-auto animate-spin" />
+              <Spinner variant="diamond" className="w-8 h-8 text-amber-400 mx-auto" />
               <p className="text-stone-300 mt-4">Gathering intelligence...</p>
             </motion.div>
           )}
@@ -163,7 +207,7 @@ const Leaderboard = () => {
                   <tr className="border-b border-stone-800/30">
                     <th className="px-6 py-4 text-sm font-semibold text-stone-400 uppercase tracking-wider">Position</th>
                     <th className="px-6 py-4 text-sm font-semibold text-stone-400 uppercase tracking-wider">Detective</th>
-                    <th className="px-6 py-4 text-sm font-semibold text-stone-400 uppercase tracking-wider">Cases Solved</th>
+                    <th className="px-6 py-4 text-sm font-semibold text-stone-400 uppercase tracking-wider">Points</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-800/30">

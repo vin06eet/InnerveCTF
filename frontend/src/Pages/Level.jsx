@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import supabase from '../config/supabaseClient';
 import FloatingIsland from '../components/FloatingIsland';
 import ConnectingPaths from '../components/ConnectingPaths';
 import LevelModal from '../components/LevelModal';
 import { initializeLeaderboard } from '../config/supabaseClient1';
+import { useCookies } from 'react-cookie';
 
 const islands = [
   { id: 1, name: "Baker Street", x: 5, y: 10, image: "/221b.png" },
@@ -16,39 +17,37 @@ const islands = [
 const unlockThresholds = [0, 300, 800, 1000, 1500];
 
 export default function Level() {
+  const [cookies] = useCookies(['userId']);
   const [unlockedLevel, setUnlockedLevel] = useState(1);
   const [score, setScore] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [userId, setUserId] = useState(null);
 
-  const fetchUserId = async () => {
-    try {
-      const { data: session } = await supabase.auth.getSession();
-      const user = session?.session?.user;
+  // Get userId from cookie
+  useEffect(() => {
+    if (cookies.userId) {
+      setUserId(cookies.userId);
+      // Initialize leaderboard for this user
+      const initUser = async () => {
+        try {
+          const { data: userData, error } = await supabase
+            .from('users')
+            .select('team_name')
+            .eq('id', cookies.userId)
+            .single();
 
-      if (!user) {
-        console.error("No authenticated user found.");
-        return;
-      }
-
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('id, team_name')
-        .eq('email', user.email)
-        .single();
-
-      if (userError) throw userError;
-
-      if (userData) {
-        setUserId(userData.id);
-        await initializeLeaderboard(userData.id, userData.team_name);
-      }
-    } catch (err) {
-      console.error('Error fetching user ID:', err);
+          if (!error && userData) {
+            await initializeLeaderboard(cookies.userId, userData.team_name);
+          }
+        } catch (err) {
+          console.error('Error initializing user:', err);
+        }
+      };
+      initUser();
     }
-  };
+  }, [cookies.userId]);
 
-  const fetchScore = async () => {
+  const fetchScore = useCallback(async () => {
     try {
       if (!userId) return;
       const { data, error } = await supabase
@@ -63,11 +62,7 @@ export default function Level() {
     } catch (err) {
       console.error('Error fetching score:', err);
     }
-  };
-
-  useEffect(() => {
-    fetchUserId();
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (userId) fetchScore();
@@ -81,11 +76,16 @@ export default function Level() {
     }
   }, [score]);
 
-  // Poll for score updates every 5 seconds
+  // Poll for team member sync every 30 seconds (only for team score updates)
   useEffect(() => {
-    const intervalId = setInterval(fetchScore, 5000);
-    return () => clearInterval(intervalId); // Cleanup interval on component unmount
-  }, [userId]);
+    if (!userId) return;
+    
+    const intervalId = setInterval(() => {
+      fetchScore(); // Sync team score between members
+    }, 30000); // 30 seconds - less frequent for team sync
+    
+    return () => clearInterval(intervalId);
+  }, [userId, fetchScore]);
 
   return (
     <div className="sherlock-background bg-[url('https://static.vecteezy.com/system/resources/previews/036/105/309/non_2x/ai-generated-vintage-map-of-the-world-on-the-old-paper-background-sepia-tone-ai-generated-free-photo.jpg')] bg-no-repeat bg-cover bg-center object-cover relative h-[85em] lg:h-[90em]">

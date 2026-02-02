@@ -10,6 +10,10 @@ const FloatingIsland = ({
   y,
   isUnlocked,
   onComplete,
+  onClick,
+  openModal = true,
+  showLabel = false,
+  label,
   score,
   unlockThreshold,
   backgroundImage, // New prop for the level image
@@ -21,7 +25,12 @@ const FloatingIsland = ({
 
   const handleClick = () => {
     if (isUnlocked) {
-      setIsModalOpen(true);
+      if (onClick) {
+        onClick();
+      }
+      if (openModal) {
+        setIsModalOpen(true);
+      }
     }
   };
 
@@ -87,6 +96,12 @@ const FloatingIsland = ({
             transition: "transform 0.3s ease-out", // Smooth transition when returning to original state
           }}
         />
+
+        {showLabel && (
+          <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-amber-200 text-sm font-serif bg-black/50 px-3 py-1 rounded-full border border-amber-700/40">
+            {label || name}
+          </div>
+        )}
 
         {/* Locked Icon (Padlock) */}
         {!isUnlocked && (

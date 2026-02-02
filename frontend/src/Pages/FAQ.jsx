@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { FAQs } from '../components/FAQs'; 
-import SingleQuestion from "../components/SingleQuestion";
+import FAQAccordion from "../components/FAQAccordion";
 import { motion } from 'framer-motion';
 
 export default function FAQ() {
@@ -58,7 +58,7 @@ export default function FAQ() {
             </h1>
             <section className="grid grid-cols-1 gap-14">
               {cards.map((card, index) => (
-                <SingleQuestion {...card} key={index} />
+                <FAQAccordion {...card} key={index} />
               ))}
             </section>
           </motion.div>

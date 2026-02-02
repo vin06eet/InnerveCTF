@@ -1,13 +1,13 @@
 import { useState, useEffect } from "react";
 import Questions from "./questions";
 import supabase from "../config/supabaseClient";
-import { updateScore } from '../config/supabaseClient1';
 import { motion, AnimatePresence } from 'framer-motion';
-import bcrypt from 'bcryptjs';
 import { Sparkles, BookOpen, ArrowLeft, Send, AlertCircle, CheckCircle2, Brain } from 'lucide-react';
+import { useCookies } from 'react-cookie';
 
 function LevelModal({ location, onClose }) {
   const { id } = location;
+  const [cookies] = useCookies(['userId']);
   const [selectedQuestion, setSelectedQuestion] = useState(null);
   const [solvedQuestions, setSolvedQuestions] = useState(new Set());
   const [chapterName, setChapterName] = useState("");
@@ -31,40 +31,12 @@ function LevelModal({ location, onClose }) {
     return messages[Math.floor(Math.random() * messages.length)];
   };
 
-  const fetchUserId = async () => {
-    try {
-      // Fetch authenticated user from auth
-      const { data: session, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-
-      const user = session?.session?.user;
-      if (!user) {
-        console.error("No authenticated user found.");
-        return;
-      }
-
-      const userEmail = user.email;
-
-      // Use the email to fetch ID from the users table
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('id') 
-        .eq('email', userEmail) 
-        .single();
-
-      if (userError) throw userError;
-
-      if (userData) {
-        setUserId(userData.id);
-      }
-    } catch (err) {
-      console.error('Error fetching user ID:', err);
-    }
-  };
-
+  // Get userId from cookie
   useEffect(() => {
-    fetchUserId();
-  }, []);
+    if (cookies.userId) {
+      setUserId(cookies.userId);
+    }
+  }, [cookies.userId]);
 
   // Fetch chapter name from Supabase
   useEffect(() => {
@@ -185,17 +157,16 @@ function LevelModal({ location, onClose }) {
     if (!selectedQuestion || !userId) return;
 
     try {
-      const { data: questionData, error: questionError } = await supabase
-        .from("questions")
-        .select("answer, points")
-        .eq("id", selectedQuestion.id)
-        .single();
+      const { data, error } = await supabase.rpc('submit_answer_secure', {
+        p_team_id: userId,
+        p_question_id: selectedQuestion.id,
+        p_submitted_answer: userAnswer.trim()
+      });
 
-      if (questionError) throw questionError;
+      if (error) throw error;
 
-      const isCorrect =  await bcrypt.compare(userAnswer, questionData.answer);
-      const currentAttempt = attempts[selectedQuestion.id] || 0;
-      const newAttempts = currentAttempt + 1;
+      const result = Array.isArray(data) ? data[0] : data;
+      const newAttempts = result?.attempts ?? (attempts[selectedQuestion.id] || 0) + 1;
       setCurrentAttempts(newAttempts);
 
       // Update attempts
@@ -204,43 +175,12 @@ function LevelModal({ location, onClose }) {
         [selectedQuestion.id]: newAttempts
       }));
 
-      if (isCorrect && !solvedQuestions.has(selectedQuestion.id)) {
-        // Update score in leaderboard
-        await updateScore(userId, questionData.points);
-        
-        // Update team progress
-        await supabase
-          .from("team_progress")
-          .upsert([
-            {
-              team_id: userId,
-              question_id: selectedQuestion.id,
-              is_solved: true,
-              attempts: newAttempts,
-              points_earned: questionData.points,
-              solved_at: new Date().toISOString()
-            }
-          ],
-          { onConflict: ["team_id", "question_id"] }
-        );
-
+      if (result?.is_correct && !solvedQuestions.has(selectedQuestion.id)) {
         setSolvedQuestions(prev => new Set(prev).add(selectedQuestion.id));
-      } else {
+        fetchTotalScore();
+      } else if (!result?.is_correct) {
         setShowWrongAnswerMessage(true);
         setTimeout(() => setShowWrongAnswerMessage(false), 3000);
-        // Update attempts for wrong answer
-        await supabase
-          .from("team_progress")
-          .upsert([
-            {
-              team_id: userId,
-              question_id: selectedQuestion.id,
-              is_solved: false,
-              attempts: newAttempts
-            }
-          ],
-          { onConflict: ["team_id", "question_id"] }
-        );
       }
     } catch (err) {
       console.error("Error processing answer:", err);
@@ -309,7 +249,7 @@ function LevelModal({ location, onClose }) {
                     transition={{ delay: 0.2 }}
                     className="mb-6 lg:max-h-[13em] sm:max-h-[7em] max-h-[5em] overflow-y-auto scrollbar-thin scrollbar-thumb-amber-900/30 scrollbar-track-transparent"
                   >
-                    <p className="text-amber-100/90 leading-relaxed">{selectedQuestion.description}</p>
+                    <p className="text-amber-100/90 leading-relaxed">{selectedQuestion.question_text}</p>
                   </motion.div>
 
                   <AnimatePresence mode="wait">

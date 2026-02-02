@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useCookies } from 'react-cookie';
 import { useState } from 'react';
-import { Menu, X, MapPin, Trophy, Home as HomeIcon, LogOut, LogIn, HelpCircleIcon, ScrollText, User, Info } from 'lucide-react';
+import { Menu, X, MapPin, Trophy, Home as HomeIcon, LogOut, LogIn, HelpCircleIcon, ScrollText, User, Info, Map as MapIcon } from 'lucide-react';
 import { FaDiscord } from 'react-icons/fa';
 import ScoreBoard from './ScoreBoard';
 
@@ -19,7 +19,7 @@ function Navbar() {
 
   const menuItems = [
     { name: 'Home', path: '/sherlock', icon: HomeIcon },
-    { name: 'Map', path: '/level', icon: MapPin },
+    { name: 'Treks', path: '/treks', icon: MapIcon },
     { name: 'Leaderboard', path: '/leaderboard', icon: Trophy },
     { name: 'Rules', path: '/rules', icon: ScrollText },
     { name: 'FAQ', path: '/faq', icon: HelpCircleIcon },
