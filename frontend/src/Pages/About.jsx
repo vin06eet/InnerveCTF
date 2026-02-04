@@ -55,6 +55,34 @@ export default function About() {
             className="bg-gradient-to-b from-stone-900/70 to-stone-950/70 p-12 rounded-xl 
                        backdrop-blur-md border border-stone-800/40 shadow-2xl relative overflow-hidden"
           >
+            {/* Website Team Contact Section */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.8, duration: 0.8 }}
+              className="mb-12 p-6 rounded-lg bg-gradient-to-r from-amber-950/30 to-stone-900/50 
+                         border border-amber-800/30 relative overflow-hidden"
+            >
+              <div className="absolute top-0 right-0 w-32 h-32 border-r-2 border-t-2 border-amber-800/20 rounded-tr-2xl" />
+              <h3 className="text-2xl font-bold text-amber-400 mb-4 font-serif text-center">Website Team</h3>
+              <div className="flex flex-col md:flex-row justify-center gap-8 text-amber-100/90">
+                <div className="flex flex-col items-center gap-2">
+                  <span className="font-semibold text-amber-300 text-lg">Appaji Dheeraj</span>
+                  <a href="tel:+919880952719" className="text-amber-400 hover:text-amber-300 transition-colors flex items-center gap-2">
+                    <Phone className="w-4 h-4" />
+                    +91 98809 52719
+                  </a>
+                </div>
+                <div className="hidden md:block w-px bg-amber-800/30"></div>
+                <div className="flex flex-col items-center gap-2">
+                  <span className="font-semibold text-amber-300 text-lg">Ashlesh Prabhu</span>
+                  <a href="tel:+917676130360" className="text-amber-400 hover:text-amber-300 transition-colors flex items-center gap-2">
+                    <Phone className="w-4 h-4" />
+                    +91 76761 30360
+                  </a>
+                </div>
+              </div>
+            </motion.div>
             <div className="grid md:grid-cols-3 gap-12 items-start">
               {/* Suyash's section */}
               <div className="text-center">
@@ -328,6 +356,8 @@ export default function About() {
                 </div>
               </div>
             </div>
+
+            
           </motion.div>
         </div>
       </div>

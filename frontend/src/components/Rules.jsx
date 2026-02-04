@@ -8,11 +8,11 @@ const rules = [
   },
   {
     title: "Event Duration",
-    content: "The event will run for 12 hours. You must solve as many challenges as possible during this period."
+    content: "The event will run for 16 hours, which can be extended to 24 hours. You must solve as many challenges as possible during this period."
   },
   {
     title: "Challenge Categories",
-    content: "The competition will consist of various challenges including cryptography, programming, system design, and more."
+    content: "The competition will consist of various challenges including Development, Intelligence, DSA and Systems. For the DSA track, only participants present offline in CCC will be eligible."
   },
   {
     title: "Scoring",
@@ -126,6 +126,36 @@ function RulesPage() {
                 </motion.li>
               ))}
             </ul>
+
+            {/* Website Team Contact */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.8, duration: 0.8 }}
+              className="mt-12 p-6 rounded-lg bg-gradient-to-r from-amber-950/30 to-stone-900/50 
+                         border border-amber-800/30 relative overflow-hidden"
+            >
+              <div className="absolute top-0 right-0 w-32 h-32 border-r-2 border-t-2 border-amber-800/20 rounded-tr-2xl" />
+              <h3 className="text-2xl font-bold text-amber-400 mb-4 font-serif">Website Team</h3>
+              <div className="space-y-3 text-amber-100/90">
+                <div className="flex items-center gap-2">
+                  <span className="text-amber-500">•</span>
+                  <span className="font-semibold text-amber-300">Appaji Dheeraj</span>
+                  <span className="text-amber-100/60">—</span>
+                  <a href="tel:+919880952719" className="text-amber-400 hover:text-amber-300 transition-colors">
+                    +91 98809 52719
+                  </a>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-amber-500">•</span>
+                  <span className="font-semibold text-amber-300">Ashlesh Prabhu</span>
+                  <span className="text-amber-100/60">—</span>
+                  <a href="tel:+917676130360" className="text-amber-400 hover:text-amber-300 transition-colors">
+                    +91 76761 30360
+                  </a>
+                </div>
+              </div>
+            </motion.div>
           </motion.div>
         </div>
       </div>
