@@ -3,13 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-// Create single instance of supabase client
-const supabase = createClient(supabaseUrl, supabaseKey, {
-  auth: {
-    persistSession: true,
-    storageKey: 'sherlocked-auth'
-  }
-});
+const supabase = createClient(supabaseUrl, supabaseKey);
 
 export async function checkQuestionStatus(teamId, questionId) {
   const { data, error } = await supabase
@@ -76,5 +70,101 @@ export async function handleQuestionAttempt(teamId, questionId, isCorrect, point
     throw error;
   }
 }
+
+// ========================= LEADERBOARD FUNCTIONS =========================
+
+export const fetchLeaderboardData = async (searchQuery = '', trekId = null, limit = 10) => {
+  try {
+    if (trekId) {
+      let query = supabase
+        .from('trek_progress')
+        .select(`
+          id,
+          team_id,
+          trek_id,
+          total_points,
+          questions_solved,
+          users!inner(team_name),
+          treks!inner(name)
+        `)
+        .eq('trek_id', trekId)
+        .order('total_points', { ascending: false })
+        .limit(limit);
+
+      if (searchQuery) {
+        query = query.ilike('users.team_name', `%${searchQuery}%`);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      return {
+        data: (data || []).map(entry => ({
+          id: entry.id,
+          team_name: entry.users.team_name,
+          total_score: entry.total_points || 0,
+          questions_solved: entry.questions_solved || 0,
+          trek_name: entry.treks?.name
+        }))
+      };
+    }
+
+    let query = supabase
+      .from('leaderboard')
+      .select(`
+        id,
+        team_id,
+        total_score,
+        questions_solved,
+        users!inner(team_name)
+      `)
+      .order('total_score', { ascending: false })
+      .limit(limit);
+
+    if (searchQuery) {
+      query = query.ilike('users.team_name', `%${searchQuery}%`);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    return {
+      data: (data || []).map(entry => ({
+        id: entry.id,
+        team_name: entry.users.team_name,
+        total_score: entry.total_score || 0,
+        questions_solved: entry.questions_solved || 0
+      }))
+    };
+  } catch (error) {
+    console.error('Error fetching leaderboard data:', error);
+    throw error;
+  }
+};
+
+export const initializeLeaderboard = async (teamId) => {
+  try {
+    const { data, error } = await supabase
+      .from('leaderboard')
+      .select('id')
+      .eq('team_id', teamId)
+      .single();
+
+    if (data) return;
+
+    const { error: insertError } = await supabase
+      .from('leaderboard')
+      .insert([{
+        team_id: teamId,
+        total_score: 0,
+        questions_solved: 0
+      }]);
+
+    if (insertError) throw insertError;
+  } catch (error) {
+    console.error('Error initializing leaderboard:', error);
+    throw error;
+  }
+};
 
 export default supabase;

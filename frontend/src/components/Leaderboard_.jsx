@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { fetchLeaderboardData } from '../config/supabaseClient1';
+import { fetchLeaderboardData } from '../config/supabaseClient';
 import supabase from '../config/supabaseClient';
 import { Trophy, PipetteIcon, Medal, GraduationCap, Crown, Search } from 'lucide-react';
 import { Spinner } from './ui/8bit/spinner';

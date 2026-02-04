@@ -3,7 +3,7 @@ import supabase from '../config/supabaseClient';
 import FloatingIsland from '../components/FloatingIsland';
 import ConnectingPaths from '../components/ConnectingPaths';
 import LevelModal from '../components/LevelModal';
-import { initializeLeaderboard } from '../config/supabaseClient1';
+import { initializeLeaderboard } from '../config/supabaseClient';
 import { useCookies } from 'react-cookie';
 
 const islands = [
