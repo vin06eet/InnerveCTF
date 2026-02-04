@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { X, Brain, Award, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import supabase from '../config/supabaseClient';
+import bcrypt from 'bcryptjs';
 
 const MAX_ATTEMPTS = 25;
 

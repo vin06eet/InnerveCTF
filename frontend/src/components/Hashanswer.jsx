@@ -9,17 +9,26 @@ const HashAnswer = async (id) => {
     // Fetch the current answer from Supabase
     const { data: questionData, error: questionError } = await supabase
       .from("questions")
-      .select("answer")
+      .select("answer, title")
       .eq("id", id)
       .single();
 
     if (questionError) throw questionError;
 
     const plainAnswer = questionData.answer; // Current plain answer
-    console.log(plainAnswer);
-    // Hash the plain answer
-    const hashedAnswer = await bcrypt.hash(plainAnswer, saltRounds);
-    console.log(hashedAnswer);
+    
+    // Check if answer is already hashed (bcrypt hashes start with $2)
+    if (plainAnswer.startsWith('$2') && plainAnswer.length > 50) {
+      console.log(`Question "${questionData.title}" already has a hashed answer, skipping...`);
+      return plainAnswer;
+    }
+    
+    console.log(`Original answer: ${plainAnswer}`);
+    
+    // Hash the plain answer (convert to lowercase for consistency)
+    const hashedAnswer = await bcrypt.hash(plainAnswer.trim().toLowerCase(), saltRounds);
+    console.log(`Hashed answer: ${hashedAnswer}`);
+    
     // Update the question with the hashed answer
     const { error: updateError } = await supabase
       .from("questions")

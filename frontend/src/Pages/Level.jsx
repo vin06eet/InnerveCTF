@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import supabase from '../config/supabaseClient';
 import FloatingIsland from '../components/FloatingIsland';
 import ConnectingPaths from '../components/ConnectingPaths';
@@ -47,7 +47,7 @@ export default function Level() {
     }
   }, [cookies.userId]);
 
-  const fetchScore = async () => {
+  const fetchScore = useCallback(async () => {
     try {
       if (!userId) return;
       const { data, error } = await supabase
@@ -62,7 +62,7 @@ export default function Level() {
     } catch (err) {
       console.error('Error fetching score:', err);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     if (userId) fetchScore();
@@ -76,11 +76,16 @@ export default function Level() {
     }
   }, [score]);
 
-  // Poll for score updates every 5 seconds
+  // Poll for team member sync every 30 seconds (only for team score updates)
   useEffect(() => {
-    const intervalId = setInterval(fetchScore, 5000);
-    return () => clearInterval(intervalId); // Cleanup interval on component unmount
-  }, [userId]);
+    if (!userId) return;
+    
+    const intervalId = setInterval(() => {
+      fetchScore(); // Sync team score between members
+    }, 30000); // 30 seconds - less frequent for team sync
+    
+    return () => clearInterval(intervalId);
+  }, [userId, fetchScore]);
 
   return (
     <div className="sherlock-background bg-[url('https://static.vecteezy.com/system/resources/previews/036/105/309/non_2x/ai-generated-vintage-map-of-the-world-on-the-old-paper-background-sepia-tone-ai-generated-free-photo.jpg')] bg-no-repeat bg-cover bg-center object-cover relative h-[85em] lg:h-[90em]">
