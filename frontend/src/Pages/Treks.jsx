@@ -5,6 +5,7 @@ import { useCookies } from 'react-cookie';
 import { motion } from 'framer-motion';
 import FloatingIsland from '../components/FloatingIsland';
 import ConnectingPaths from '../components/ConnectingPaths';
+import CharacterReveal from '../components/CharacterReveal';
 
 export default function Treks() {
   const [cookies] = useCookies(['userId']);
@@ -102,6 +103,9 @@ export default function Treks() {
   return (
     <div className="sherlock-background bg-[url('https://static.vecteezy.com/system/resources/previews/036/105/309/non_2x/ai-generated-vintage-map-of-the-world-on-the-old-paper-background-sepia-tone-ai-generated-free-photo.jpg')] bg-no-repeat bg-cover bg-center object-cover relative min-h-screen">
       <div className="absolute inset-0 bg-black bg-opacity-40" />
+
+      {/* Character Reveal Component - Fixed Button Top Right */}
+      <CharacterReveal />
 
       <main className="relative z-10 h-screen">
         <ConnectingPaths islands={islands} unlockedLevel={islands.length} />

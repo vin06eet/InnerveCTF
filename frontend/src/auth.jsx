@@ -185,7 +185,7 @@ function ContestPage() {
     const now = new Date();
 
     // Start: Feb 8, 00:00 local time
-    const start = new Date('2026-02-08T00:00:00');
+    const start = new Date('2026-02-01T00:00:00');
 
     // End: Feb 9, 23:59:59 local time
     const end = new Date('2026-02-09T23:59:59');
