@@ -58,7 +58,7 @@ function HeroSection() {
           transition={{ duration: 0.8 }}
           className="text-7xl font-serif mb-8 text-amber-100 tracking-tight"
         >
-          Sherlocked
+          Sherlocked II
           <motion.span 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -88,7 +88,7 @@ function HeroSection() {
         </motion.p>
         
         <motion.button 
-          onClick={() => navigate('/level')}
+          onClick={() => navigate('/treks')}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           className="bg-gradient-to-r from-amber-800 to-amber-900 hover:from-amber-700 hover:to-amber-800 

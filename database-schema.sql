@@ -271,26 +271,26 @@ INSERT INTO public.treks (name, description, icon, display_order) VALUES
 -- Dev Trek Leagues
 INSERT INTO public.leagues (trek_id, name, unlock_points, display_order, color, description) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Dev'), 'Bronze', 0, 1, '#CD7F32', 'Beginner level challenges'),
-((SELECT id FROM public.treks WHERE name = 'Dev'), 'Silver', 500, 2, '#C0C0C0', 'Intermediate challenges'),
-((SELECT id FROM public.treks WHERE name = 'Dev'), 'Gold', 1500, 3, '#FFD700', 'Advanced challenges');
+((SELECT id FROM public.treks WHERE name = 'Dev'), 'Silver', 1000, 2, '#C0C0C0', 'Intermediate challenges'),
+((SELECT id FROM public.treks WHERE name = 'Dev'), 'Gold', 2500, 3, '#FFD700', 'Advanced challenges');
 
 -- DSA Trek Leagues
 INSERT INTO public.leagues (trek_id, name, unlock_points, display_order, color, description) VALUES
 ((SELECT id FROM public.treks WHERE name = 'DSA'), 'Bronze', 0, 1, '#CD7F32', 'Basic data structures'),
-((SELECT id FROM public.treks WHERE name = 'DSA'), 'Silver', 500, 2, '#C0C0C0', 'Intermediate algorithms'),
-((SELECT id FROM public.treks WHERE name = 'DSA'), 'Gold', 1500, 3, '#FFD700', 'Advanced problems');
+((SELECT id FROM public.treks WHERE name = 'DSA'), 'Silver', 1000, 2, '#C0C0C0', 'Intermediate algorithms'),
+((SELECT id FROM public.treks WHERE name = 'DSA'), 'Gold', 2500, 3, '#FFD700', 'Advanced problems');
 
 -- ML Trek Leagues
 INSERT INTO public.leagues (trek_id, name, unlock_points, display_order, color, description) VALUES
 ((SELECT id FROM public.treks WHERE name = 'ML'), 'Bronze', 0, 1, '#CD7F32', 'ML fundamentals'),
-((SELECT id FROM public.treks WHERE name = 'ML'), 'Silver', 500, 2, '#C0C0C0', 'Model building'),
-((SELECT id FROM public.treks WHERE name = 'ML'), 'Gold', 1500, 3, '#FFD700', 'Advanced ML');
+((SELECT id FROM public.treks WHERE name = 'ML'), 'Silver', 1000, 2, '#C0C0C0', 'Model building'),
+((SELECT id FROM public.treks WHERE name = 'ML'), 'Gold', 2500, 3, '#FFD700', 'Advanced ML');
 
 -- Systems Trek Leagues
 INSERT INTO public.leagues (trek_id, name, unlock_points, display_order, color, description) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 'Bronze', 0, 1, '#CD7F32', 'Basic OS concepts'),
-((SELECT id FROM public.treks WHERE name = 'Systems'), 'Silver', 500, 2, '#C0C0C0', 'System internals'),
-((SELECT id FROM public.treks WHERE name = 'Systems'), 'Gold', 1500, 3, '#FFD700', 'Advanced systems');
+((SELECT id FROM public.treks WHERE name = 'Systems'), 'Silver', 1000, 2, '#C0C0C0', 'System internals'),
+((SELECT id FROM public.treks WHERE name = 'Systems'), 'Gold', 2500, 3, '#FFD700', 'Advanced systems');
 -- ============================================================================
 -- 14. Insert Sample Questions
 -- ============================================================================

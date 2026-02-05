@@ -8,13 +8,20 @@ DELETE FROM public.questions WHERE trek_id = (SELECT id FROM public.treks WHERE 
 INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
- 'The Blink Experiment - Five individuals participated in a silent logical experiment where answers were communicated using blinks. Using the constraints provided, reconstruct the blink matrix, derive a helper string, and extract the final flag using pointer traversal. All detailed instructions are provided in the attached file. The flag format is IET{...}. 
+ '"The Blink Experiment
+Five individuals participated in a silent logical experiment where answers were communicated using blinks.
 
+Using the constraints provided, reconstruct the blink matrix, derive a helper string, and extract the final flag using pointer traversal.
+
+All detailed instructions are provided in the attached file.
+
+The flag format is IET{...}"
 https://drive.google.com/file/d/11yFthY29vHkJgD7-L2b7Wk1ESIvKkaKh/view?usp=drive_link', 'IET{sh3rl0ck_init_$can}', 300, 'easy', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
- 'TCP Configuration Analysis - Noctyx Corp operates a custom internal service that receives configuration data over TCP. Analyse the provided packet capture and recover the exact configuration string that was acknowledged by the server. https://drive.google.com/file/d/1JKxBK_g_vYbK0jzmcqdYUv-4eOa2qMnk/view?usp=sharing', 'IET{3ng1ne_intr0_$ignal}', 400, 'hard', 2),
+'TCP Configuration Analysis - Noctyx Corp operates a custom internal service that receives configuration data over TCP. Analyse the provided packet capture and recover the exact configuration string that was acknowledged by the server.
+https://drive.google.com/file/d/1JKxBK_g_vYbK0jzmcqdYUv-4eOa2qMnk/view?usp=sharing', 'IET{3ng1ne_intr0_$ignal}', 400, 'hard', 2),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
@@ -24,7 +31,8 @@ Not everything is what it claims to be
 As for the second, 
 Solve the clues to find your key
 Unlock what’s secret to reveal what you seek
-NOTE:Flag format: IET{}" https://drive.google.com/drive/folders/1_UxXtJDNg7h9bcb3udhl12J0cxGc1Au-?usp=drive_link', 'IET{tr@ce_shift_detected}', 300, 'easy', 3),
+NOTE:Flag format: IET{}"
+https://drive.google.com/drive/folders/1_UxXtJDNg7h9bcb3udhl12J0cxGc1Au-?usp=drive_link', 'IET{tr@ce_shift_detected}', 300, 'easy', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
@@ -34,11 +42,13 @@ There is more to me than meets the eye
 You just need to know where to look”
 Use the lock to check the key
 Use the key to unlock your secret
-NOTE: Flag format throughout: IET{}" https://drive.google.com/drive/folders/1V1tJiIMlX7bcALqyH_Y3BDttc-VFxijR?usp=drive_link', 'IET{unm@pped_node$_open}', 250, 'easy', 4),
+NOTE: Flag format throughout: IET{}"
+https://drive.google.com/drive/folders/1V1tJiIMlX7bcALqyH_Y3BDttc-VFxijR?usp=drive_link', 'IET{unm@pped_node$_open}', 250, 'easy', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
- 'Protocol 6 Challenge - Protocol 6 Chaos aligned becomes order. Perfection is a lie. The name is the question. The time is the answer. Are you watching? https://drive.google.com/drive/folders/1Q8-xgwyRxmBopnrq4ruo_pcU3s22CDgs?usp=sharing', 'IET{rule$_d3lt@_seen}', 350, 'easy', 5),
+'Protocol 6 Challenge - Protocol 6 Chaos aligned becomes order. Perfection is a lie. The name is the question. The time is the answer. Are you watching?
+https://drive.google.com/drive/folders/1Q8-xgwyRxmBopnrq4ruo_pcU3s22CDgs?usp=sharing', 'IET{rule$_d3lt@_seen}', 350, 'easy', 5),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
@@ -101,7 +111,8 @@ Begin where identities are voluntarily exposed.
 The flag is of the format IET{…}
 Turn on screen reader support
  
-To enable screen reader support, press Ctrl+Alt+Z To learn about keyboard shortcuts, press Ctrl+slashAradhya Mohapatra has joined the document. https://drive.google.com/drive/folders/1HwTJAZKfHDVkaCI30uyrIWJ9AsfXQ5Rt?usp=sharing', 'IET{core_$ignal_bend}', 400, 'easy', 6),
+To enable screen reader support, press Ctrl+Alt+Z To learn about keyboard shortcuts, press Ctrl+slashAradhya Mohapatra has joined the document.
+https://drive.google.com/drive/folders/1HwTJAZKfHDVkaCI30uyrIWJ9AsfXQ5Rt?usp=sharing', 'IET{core_$ignal_bend}', 400, 'easy', 6),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Bronze'),
@@ -109,7 +120,7 @@ To enable screen reader support, press Ctrl+Alt+Z To learn about keyboard shortc
 Trace the firm that absorbed Revelist, then walk its archived halls.
 Count where it once stood.
 The first door’s code unlocks what memory hides.
-Shift truth by presence to reveal the core. 
+Shift truth by presence to reveal the core.
 https://drive.google.com/file/d/1eGOqYq3UCuirT9TeIapzAwH0Q3oEnBxE/view?usp=sharing', 'IET{c0re_re@lm_w@rping}', 450, 'easy', 7),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
@@ -117,7 +128,8 @@ https://drive.google.com/file/d/1eGOqYq3UCuirT9TeIapzAwH0Q3oEnBxE/view?usp=shari
  '"What appears to be a harmless image carries more than it shows.
 Hidden data leaks through the lowest layers, revealing a misplaced key.
 That key unlocks something appended but never acknowledged.
-Reverse it, and the system finally speaks."https://drive.google.com/file/d/1eGOqYq3UCuirT9TeIapzAwH0Q3oEnBxE/view?usp=sharing', 'IET{u$er_state_shift}', 250, 'easy', 8);
+Reverse it, and the system finally speaks."
+https://drive.google.com/file/d/1eGOqYq3UCuirT9TeIapzAwH0Q3oEnBxE/view?usp=sharing', 'IET{u$er_state_shift}', 250, 'easy', 8);
 
 -- SYSTEMS TREK - Silver League Questions
 INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
@@ -345,7 +357,8 @@ https://drive.google.com/file/d/1wTKJJ-YFURYHgXfgvmtgxZUeQMcY7M1o/view?usp=drive
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
- 'Project Mnemosyne is a multi-layered forensics challenge starting with a JPEG artifact. Participants must perform file carving, decode a hidden hex color password, and crack a protected PDF. The trail leads to a Git repository where forensic log analysis reveals a Brainfuck encoded flag hidden within a specific commit. https://drive.google.com/file/d/15jWxeEvdVem74Y12byJNSkQGoNS3LWe3/view?usp=sharing', 'IET{3ch0_feedback_r1ng}', 300, 'medium', 3),
+'Project Mnemosyne is a multi-layered forensics challenge starting with a JPEG artifact. Participants must perform file carving, decode a hidden hex color password, and crack a protected PDF. The trail leads to a Git repository where forensic log analysis reveals a Brainfuck encoded flag hidden within a specific commit.
+https://drive.google.com/file/d/15jWxeEvdVem74Y12byJNSkQGoNS3LWe3/view?usp=sharing', 'IET{3ch0_feedback_r1ng}', 300, 'medium', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
@@ -356,14 +369,16 @@ INSERT INTO public.questions (trek_id, league_id, question_text, answer, points,
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
  '"Noctyx Corp wasn’t breached — it was accessed as intended. During a quiet audit, Sherlock uncovers traces of an unseen engine operating beneath the company’s systems, altering meaning without changing appearance. One service that draws attention fetches only an image. Nothing more, at least on the surface.
 
-But the engine refines everything that passes through it. What appears unchanged may carry something hidden, and what is uncovered may lead further than expected. This is only the first layer." https://drive.google.com/file/d/1JKxBK_g_vYbK0jzmcqdYUv-4eOa2qMnk/view?usp=sharing', 'IET{3ng1ne_intr0_$ignal}', 400, 'hard', 1),
+But the engine refines everything that passes through it. What appears unchanged may carry something hidden, and what is uncovered may lead further than expected. This is only the first layer."
+https://drive.google.com/file/d/1JKxBK_g_vYbK0jzmcqdYUv-4eOa2qMnk/view?usp=sharing', 'IET{3ng1ne_intr0_$ignal}', 400, 'hard', 1),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
  '"The first anomaly surfaces as a simple ciphered note recovered from logs:
 “Gur cnffjbeq vf: onfr64_vf_abg_rapelcgvba”
 Decrypt it to uncover a misleading truth that points deeper into the system.
-What follows is not encryption—but a warning disguised as one."https://drive.google.com/drive/folders/1ELuhn2_0U45Az4iVJXLfKfimAx4aI5jT?usp=sharing', 'IET{surf@ce_d@t@_st@ble}', 400, 'hard', 2),
+What follows is not encryption—but a warning disguised as one."
+https://drive.google.com/drive/folders/1ELuhn2_0U45Az4iVJXLfKfimAx4aI5jT?usp=sharing', 'IET{surf@ce_d@t@_st@ble}', 400, 'hard', 2),
 
  ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
@@ -389,7 +404,8 @@ Analyse the provided packet capture and recover the exact configuration string t
 the server. 
 Files Provided: missing_ack.pcap 
 Flag Format: 
-Return the answer in curly braces, preceded by IET https://drive.google.com/drive/folders/1eZLJsz_z_uPNX0HBHe4UKiijxm3wt2Gm?usp=sharing', 'IET{surf@ce_d@t@_st@ble}', 400, 'hard', 2),
+Return the answer in curly braces, preceded by IET
+https://drive.google.com/drive/folders/1eZLJsz_z_uPNX0HBHe4UKiijxm3wt2Gm?usp=sharing', 'IET{surf@ce_d@t@_st@ble}', 400, 'hard', 2),
 
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
@@ -409,7 +425,8 @@ The Backer was never protecting secrets.
 He was guiding their escape.
 What remains are a few recovered artifacts.
 They are intentional.
-Follow them."https://drive.google.com/drive/folders/1c9GjlKglEsFEF5MODxpAxFju4zkIzRD8?usp=sharing', 'IET{$ilent_circuit_rise}', 400, 'hard', 3),
+Follow them."
+https://drive.google.com/drive/folders/1c9GjlKglEsFEF5MODxpAxFju4zkIzRD8?usp=sharing', 'IET{$ilent_circuit_rise}', 400, 'hard', 3),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
@@ -440,7 +457,8 @@ innovation, and the pursuit of engineered knowledge.
 
 Flag Format 
 
-Submit your result in the following format:IET{…}" https://drive.google.com/drive/folders/1jOM1_fD9LPAP9q6KbkISaN-L1d6mlcTb?usp=sharing', 'IET{l0gic_thre@d_f0l8}', 450, 'hard', 4),
+Submit your result in the following format:IET{…}"
+https://drive.google.com/drive/folders/1jOM1_fD9LPAP9q6KbkISaN-L1d6mlcTb?usp=sharing', 'IET{l0gic_thre@d_f0l8}', 450, 'hard', 4),
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Gold'),
@@ -461,7 +479,11 @@ The binary performs repeated rounds on its input, ultimately producing output th
 Holmes believes the deception lies not in the final result, but in the process itself.
 Lestrade sent the following telegram : “this is what I obtained by investigating his desk notes, see if it
 makes any sense to you :
-fc b2 90 c6 f8 df ed 95 91 e2 e3 8b a5 8a 94 a2 fa e1 f3 e3 e3 e4 e5 c3 d6 cc 8e ea ec e4 d2 9f ”"https://drive.google.com/file/d/1dh9Ox5ceBP_ydqFeDoYtqO26tqnbJ4K_/view?usp=drive_link', 'IET{gh0$t_me$$@ge_ping}', 400, 'hard', 5);
+fc b2 90 c6 f8 df ed 95 91 e2 e3 8b a5 8a 94 a2 fa e1 f3 e3 e3 e4 e5 c3 d6 cc 8e ea ec e4 d2 9f ”"
+https://drive.google.com/file/d/1dh9Ox5ceBP_ydqFeDoYtqO26tqnbJ4K_/view?usp=drive_link', 'IET{gh0$t_me$$@ge_ping}', 400, 'hard', 5);
+
+-- SYSTEMS TREK - Silver League Questions (additional)
+INSERT INTO public.questions (trek_id, league_id, question_text, answer, points, difficulty, display_order) VALUES
 
 ((SELECT id FROM public.treks WHERE name = 'Systems'), 
  (SELECT id FROM public.leagues WHERE trek_id = (SELECT id FROM public.treks WHERE name = 'Systems') AND name = 'Silver'),
@@ -509,4 +531,5 @@ Sherlock stares at the growing string of dots, dashes, and spaces.
 A message is forming.
 He does not yet know what it means—but he knows one thing for certain:
 The Backer is not interested in who wins these simulations.
-Only in the pattern they leave behind." https://docs.google.com/document/d/1gsKNbYPNAu6HpgvAJqT0N6M6BepZIGRFKWgUDGNld-Q/edit?tab=t.0', 'IET{gh0$t_me$$@ge_ping}', 400, 'hard', 5);
+Only in the pattern they leave behind."
+https://docs.google.com/document/d/1gsKNbYPNAu6HpgvAJqT0N6M6BepZIGRFKWgUDGNld-Q/edit?tab=t.0', 'IET{gh0$t_me$$@ge_ping}', 400, 'hard', 5);
