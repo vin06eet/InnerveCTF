@@ -36,14 +36,14 @@ function App() {
         <Routes>
           <Route path="/" element={<ContestPage />} />
           <Route path="/sherlock" element={<Home />} />
-          <Route path="/level" element={<ProtectedRoute><Level /></ProtectedRoute>} />
+          {/* <Route path="/level" element={<ProtectedRoute><Level /></ProtectedRoute>} /> */}
           <Route path="/treks" element={<ProtectedRoute><Treks /></ProtectedRoute>} />
           <Route path="/trek/:trekName" element={<ProtectedRoute><TrekDetail /></ProtectedRoute>} />
           <Route path="rules" element={<RulesPage />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path='/leaderboard' element={<Leaderboard/>}/>
           <Route path='/about' element={<About/>}/>
-          <Route path="/map" element={<Navigate to="/level" replace />} />
+          {/* <Route path="/map" element={<Navigate to="/level" replace />} /> */}
           <Route path="*" element={<Navigate to="/sherlock" replace />} />
         </Routes>
       </Layout>

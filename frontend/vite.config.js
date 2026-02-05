@@ -13,4 +13,9 @@ export default defineConfig({
   define: {
     'process.env': {}, // Polyfill for older libraries
   },
+  server: {
+    port: 4173,
+    host: "0.0.0.0",
+    strictPort: true
+  }
 })
