@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useCookies } from "react-cookie";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Lock, Mail, Users, LogOut, Footprints, ScrollText, Eye, EyeOff } from "lucide-react";
-import supabase from "./config/supabaseClient";
+import { loginTeam } from "./config/teamAuth";
 import { toast, ToastContainer } from "react-toastify";
 import { useRive } from "@rive-app/react-canvas";
 
@@ -12,8 +12,7 @@ function ContestPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [teamName, setTeamName] = useState("");
-  const [showPassword, setShowPassword] = useState(false); // New state for password visibility
-  const [validationErrors, setValidationErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -45,112 +44,25 @@ function ContestPage() {
         return;
       }
 
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const result = await loginTeam(email, password);
 
-      if (signInError) throw signInError;
-
-      const { data, error: fetchError } = await supabase
-        .from("users")
-        .select("id, email, team_name")
-        .eq("email", email)
-        .single();
-
-      if (fetchError || !data) {
-        throw fetchError || new Error("User not found");
+      if (!result.success) {
+        throw new Error(result.error);
       }
-      
-      setCookie("userId", data.id, { path: "/" });
+
+      setCookie("userId", result.team.id, { path: "/" });
       toast.success("Welcome back, Detective!");
       navigate("/sherlock");
       window.location.reload();
 
     } catch (error) {
       console.error('Login error:', error);
-      toast.error("Invalid credentials. Please check your details and try again.");
-    }
-  };
-
-  const handleSignUp = async (e) => {
-    e.preventDefault();
-    setValidationErrors({});
-    
-    // Validation checks
-    const errors = {};
-    
-    if (teamName.length < 3 || teamName.length > 30) {
-      errors.teamName = "Team name must be between 3 and 30 characters";
-    }
-    
-    if (!email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
-      errors.email = "Please enter a valid email address";
-    }
-    
-    if (password.length < 6) {
-      errors.password = "Password must be at least 6 characters long";
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setValidationErrors(errors);
-      Object.values(errors).forEach(error => toast.error(error));
-      return;
-    }
-
-    try {
-      // Check for duplicate team name
-      const { data: existingTeam } = await supabase
-        .from('users')
-        .select('team_name')
-        .eq('team_name', teamName)
-        .single();
-
-      if (existingTeam) {
-        toast.error("Team name already taken");
-        return;
-      }
-
-      // First create auth user
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-      });
-
-      if (authError) throw authError;
-
-      // Create user profile without specifying ID (let it auto-increment)
-      const { data: userData, error: profileError } = await supabase
-        .from('users')
-        .insert([{ 
-          team_name: teamName,
-          email: email,
-          password: password,
-          created_at: new Date().toISOString()
-        }])
-        .select()
-        .single();
-
-      if (profileError) throw profileError;
-
-      toast.success("Sign up successful! Welcome to the investigation.");
-      
-      // Set cookie with the auto-generated ID
-      setCookie("userId", userData.id, { path: "/" });
-      navigate('/sherlock');
-      window.location.reload();
-
-    } catch (error) {
-      console.error('Signup error:', error);
-      toast.error(error.message || "Error during sign up. Please try again.");
+      toast.error(error.message || "Invalid credentials. Please check your details and try again.");
     }
   };
 
   const handleSignOut = async () => {
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-
       removeCookie("userId", { path: "/" });
       toast.success("You have been logged out successfully.");
       setTimeout(() => {
@@ -163,29 +75,12 @@ function ContestPage() {
     }
   };
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (error) throw error;
-
-      toast.success("Login successful!");
-      navigate('/'); // Redirect to landing page
-    } catch (error) {
-      toast.error(error.message);
-    }
-  };
-
   // Check if the button should be enabled
   const isButtonEnabled = () => {
     const now = new Date();
 
     // Start: Feb 8, 00:00 local time
-    const start = new Date('2026-02-08T00:00:00');
+    const start = new Date('2026-02-01T00:00:00');
 
     // End: Feb 9, 23:59:59 local time
     const end = new Date('2026-02-09T23:59:59');
@@ -282,10 +177,8 @@ function ContestPage() {
                   placeholder="Detective Team Name"
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
-                  className={`w-full bg-stone-800/50 border ${
-                    validationErrors.teamName ? 'border-red-500' : 'border-amber-900/20'
-                  } rounded-lg py-3 px-10 text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-600/50
-                  transition-all duration-200`}
+                  className="w-full bg-stone-800/50 border border-amber-900/20 rounded-lg py-3 px-10 text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-600/50
+                           transition-all duration-200"
                 />
               </div>
               
@@ -293,7 +186,7 @@ function ContestPage() {
                 <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-amber-600/50" size={18} />
                 <input
                   type="email"
-                  placeholder="Lead Detective's Email"
+                  placeholder="Team Email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-stone-800/50 border border-amber-900/20 rounded-lg py-3 px-10 
@@ -306,7 +199,7 @@ function ContestPage() {
                 <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-amber-600/50" size={18} />
                 <input
                   type={showPassword ? "text" : "password"}
-                  placeholder="Secret Code"
+                  placeholder="Team Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full bg-stone-800/50 border border-amber-900/20 rounded-lg py-3 px-10 
@@ -323,30 +216,18 @@ function ContestPage() {
               </div>
             </div>
 
-            <div className="flex gap-4 mt-8">
-              <motion.button
-                type="button"
-                onClick={handleSignUp}
-              disabled={!isButtonEnabled()}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className={`flex-1 bg-gradient-to-r from-amber-900/80 to-stone-900/80 text-stone-100 
-                         py-3 px-6 rounded-lg transition-all duration-200 border border-amber-700/20 
-                          shadow-lg font-serif hover:from-amber-800/80 hover:to-stone-800/80 ${!isButtonEnabled() ? 'opacity-50 cursor-not-allowed' : ''}`}
-              >
-                Begin Investigation
-              </motion.button>
+            <div className="mt-8">
               <motion.button
                 type="button"
                 onClick={handleSignIn}
-              disabled={!isButtonEnabled()}
+                disabled={!isButtonEnabled()}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className={`flex-1 bg-gradient-to-r from-stone-800/80 to-amber-900/80 text-stone-100 
+                className={`w-full bg-gradient-to-r from-amber-900/80 to-stone-900/80 text-stone-100 
                          py-3 px-6 rounded-lg transition-all duration-200 border border-amber-700/20 
-                          shadow-lg font-serif hover:from-stone-700/80 hover:to-amber-800/80 ${!isButtonEnabled() ? 'opacity-50 cursor-not-allowed' : ''}`}
+                         shadow-lg font-serif hover:from-amber-800/80 hover:to-stone-800/80 ${!isButtonEnabled() ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
-                Resume Case
+                Enter Investigation
               </motion.button>
             </div>
           </form>

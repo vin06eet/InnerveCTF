@@ -214,27 +214,31 @@ export default function TrekDetail() {
     }
 
     const trekKey = trek?.name?.toLowerCase();
-    const normalize = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const expectedMovies = {
-      dev: ['darkknight', 'thedarkknight'],
-      dsa: ['fundrid'],
-      ml: ['sunshine'],
-      systems: ['inception']
-    };
-    const isCorrect = expectedMovies[trekKey]?.includes(normalize(movieName.trim()));
-
-    if (!isCorrect) {
-      alert('Incorrect movie name. Try again.');
-      return;
-    }
 
     try {
+      // SECURE: Validate movie name on backend (prevents answer exposure)
+      const { data: validationData, error: validationError } = await supabase
+        .rpc('validate_movie_name', {
+          p_trek_name: trekKey,
+          p_movie_name: movieName.trim()
+        });
+
+      if (validationError) {
+        console.error('Validation error:', validationError);
+        alert('Validation failed. Please try again.');
+        return;
+      }
+
+      if (!validationData.valid) {
+        alert('Incorrect movie name. Try again.');
+        return;
+      }
       // Get trek mapping for movie/image numbers
       const trekMapping = {
-        'dev': { movieNum: 1, imageNum: 1 },
-        'dsa': { movieNum: 2, imageNum: 2 },
-        'ml': { movieNum: 3, imageNum: 3 },
-        'systems': { movieNum: 4, imageNum: 4 }
+        'ml': { movieNum: 1, imageNum: 1 },      // Sunshine
+        'dev': { movieNum: 2, imageNum: 2 },     // The Dark Knight
+        'systems': { movieNum: 3, imageNum: 3 }, // Inception
+        'dsa': { movieNum: 4, imageNum: 4 }      // Dunkirk
       };
       
       const mapping = trekMapping[trekKey] || { movieNum: 1, imageNum: 1 };
@@ -520,7 +524,7 @@ export default function TrekDetail() {
                           <div className="flex items-start gap-3 mb-4">
                             <FileText className={`w-6 h-6 mt-1 ${question.is_solved ? 'text-amber-400' : 'text-amber-600'}`} />
                             <div className="flex-1">
-                              <h3 className="text-xl font-bold text-amber-400 mb-2 font-serif group-hover:text-amber-300 transition-colors">
+                              <h3 className="text-lg font-bold text-amber-400 mb-2 font-serif group-hover:text-amber-300 transition-colors line-clamp-1">
                                 {question.question_text}
                               </h3>
                               <p className="text-amber-200/60 text-sm font-serif italic line-clamp-2">
@@ -645,8 +649,11 @@ export default function TrekDetail() {
                 {/* Movie Input Section */}
                 <div className="bg-black/40 rounded-lg p-6 mb-6 border border-amber-900/50 relative z-10">
                   <label className="block text-amber-400 text-lg font-bold mb-3 font-serif">
-                    Enter the Detective's Favorite Movie:
+                    Name the Movie:
                   </label>
+                  <p className="text-amber-300/80 font-serif mb-3 text-sm">
+                    A mysterious character appears in all these cases... Can you deduce which cinematic masterpiece they're from in <span className="text-amber-500 font-bold">this {trek?.name} investigation</span>?
+                  </p>
                   <input
                     type="text"
                     value={movieName}
@@ -811,48 +818,22 @@ export default function TrekDetail() {
                   </p>
 
                   <div className="mt-6 flex items-center justify-center">
-                    <div className="group relative w-64 h-40 perspective-[1000px]">
-                      <div
-                        className="relative w-full h-full transition-transform duration-700 group-hover:[transform:rotateY(180deg)]"
-                        style={{
-                          transformStyle: 'preserve-3d'
+                    <div className="relative w-64 h-96 rounded-lg overflow-hidden border-2 border-amber-700/60 shadow-2xl shadow-amber-900/40">
+                      <img
+                        src={`/movie-${submittedMovieData.movie_number}.jpg`}
+                        alt={`Movie ${submittedMovieData.movie_number}`}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          // Fallback if image doesn't exist
+                          e.target.src = '/img.jpg';
                         }}
-                      >
-                        <div
-                          className="absolute inset-0 rounded-lg border-2 border-amber-700/60 overflow-hidden"
-                          style={{
-                            backfaceVisibility: 'hidden'
-                          }}
-                        >
-                          <img
-                            src="/img.jpg"
-                            alt="Movie preview"
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
-                          <div className="absolute bottom-2 left-2 text-amber-200 text-xs font-serif">
-                            Movie Image (Preview)
-                          </div>
-                        </div>
-
-                        <div
-                          className="absolute inset-0 rounded-lg border-2 border-amber-700/60 flex items-center justify-center"
-                          style={{
-                            transform: 'rotateY(180deg)',
-                            backfaceVisibility: 'hidden',
-                            backgroundImage:
-                              'repeating-linear-gradient(45deg, rgba(212,175,55,0.35) 0 6px, rgba(0,0,0,0.9) 6px 12px)'
-                          }}
-                        >
-                          <div className="w-24 h-24 bg-amber-200/20 border border-amber-600/50 rounded-md flex items-center justify-center">
-                            <div className="text-amber-300 text-xs font-serif tracking-widest">QR 1/4</div>
-                          </div>
-                        </div>
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40" />
+                      <div className="absolute bottom-0 left-0 right-0 p-4 text-center">
+                        <p className="text-amber-100 font-bold text-lg font-serif">{submittedMovieData.movie_name}</p>
+                        <p className="text-amber-400/70 text-sm font-serif italic mt-1">Evidence #{submittedMovieData.movie_number}</p>
                       </div>
                     </div>
-                  </div>
-                  <div className="mt-3 text-amber-400/60 text-xs font-serif italic text-center">
-                    Hover to reveal the clue fragment.
                   </div>
                   <div className="mt-6 p-4 bg-amber-950/30 rounded-lg border border-amber-800/40">
                     <p className="text-amber-400/70 font-serif italic">
