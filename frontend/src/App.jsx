@@ -30,7 +30,7 @@ function App() {
   }
 
   return (
-    <Router>
+    <Router basename="/sherlocked">
       <ScrollToTop/>
       <Layout>
         <Routes>
@@ -39,7 +39,7 @@ function App() {
           {/* <Route path="/level" element={<ProtectedRoute><Level /></ProtectedRoute>} /> */}
           <Route path="/treks" element={<ProtectedRoute><Treks /></ProtectedRoute>} />
           <Route path="/trek/:trekName" element={<ProtectedRoute><TrekDetail /></ProtectedRoute>} />
-          <Route path="rules" element={<RulesPage />} />
+          <Route path="/rules" element={<RulesPage />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path='/leaderboard' element={<Leaderboard/>}/>
           <Route path='/about' element={<About/>}/>
