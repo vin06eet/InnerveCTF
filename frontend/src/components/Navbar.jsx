@@ -33,7 +33,7 @@ function Navbar() {
     } transition-colors duration-300`}>
       <div className="container mx-auto px-4">
         <div className="flex justify-between items-center h-16">
-          <Link to="/sherlock" className="flex items-center space-x-2">
+          <Link to="sherlock" className="flex items-center space-x-2">
             <img src="/image.png" alt="Sherlocked Logo" className="h-8 w-auto" />
             <span className="text-xl font-serif font-bold bg-gradient-to-r from-amber-200 to-amber-400 text-transparent bg-clip-text">
               Sherlocked

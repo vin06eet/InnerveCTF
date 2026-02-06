@@ -52,7 +52,7 @@ function ContestPage() {
 
       setCookie("userId", result.team.id, { path: "/" });
       toast.success("Welcome back, Detective!");
-      navigate("/sherlock");
+      navigate("sherlock");
       window.location.reload();
 
     } catch (error) {
