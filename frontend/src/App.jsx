@@ -23,28 +23,26 @@ function App() {
     return () => clearTimeout(timer);
   }, []);
 
-  
-
   if (loading) {
     return <Preloader />;
   }
 
   return (
     <Router basename="/sherlocked">
-      <ScrollToTop/>
+      <ScrollToTop />
       <Layout>
         <Routes>
           <Route path="/" element={<ContestPage />} />
-          <Route path="/sherlock" element={<Home />} />
-          {/* <Route path="/level" element={<ProtectedRoute><Level /></ProtectedRoute>} /> */}
-          <Route path="/treks" element={<ProtectedRoute><Treks /></ProtectedRoute>} />
-          <Route path="/trek/:trekName" element={<ProtectedRoute><TrekDetail /></ProtectedRoute>} />
-          <Route path="/rules" element={<RulesPage />} />
-          <Route path="/faq" element={<FAQ />} />
-          <Route path='/leaderboard' element={<Leaderboard/>}/>
-          <Route path='/about' element={<About/>}/>
-          {/* <Route path="/map" element={<Navigate to="/level" replace />} /> */}
-          <Route path="*" element={<Navigate to="/sherlock" replace />} />
+
+          <Route path="sherlock" element={<Home />} />
+          <Route path="treks" element={<ProtectedRoute><Treks /></ProtectedRoute>} />
+          <Route path="trek/:trekName" element={<ProtectedRoute><TrekDetail /></ProtectedRoute>} />
+          <Route path="rules" element={<RulesPage />} />
+          <Route path="faq" element={<FAQ />} />
+          <Route path="leaderboard" element={<Leaderboard />} />
+          <Route path="about" element={<About />} />
+
+          <Route path="*" element={<Navigate to="sherlock" replace />} />
         </Routes>
       </Layout>
     </Router>
