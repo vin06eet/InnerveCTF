@@ -57,7 +57,7 @@ export default function Treks() {
   };
 
   const handleTrekClick = (trek) => {
-    const slug = trek.name === 'ML' ? 'cp' : trek.name.toLowerCase();
+    const slug = trek.name.toLowerCase();
     navigate(`/trek/${slug}`, { state: { trekId: trek.id } });
   };
 
