@@ -32,7 +32,7 @@ function ContestPage() {
 
   // Rive animation
   const { RiveComponent } = useRive({
-    src: "/9184-17499-portfolio-remix.riv",
+    src: "sherlocked/9184-17499-portfolio-remix.riv",
     stateMachines: "State Machine 1",
     autoplay: true,
   });

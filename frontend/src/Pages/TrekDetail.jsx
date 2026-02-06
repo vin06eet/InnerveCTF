@@ -398,13 +398,13 @@ export default function TrekDetail() {
                           <div className="flex items-center gap-4">
                             <div className={`w-20 h-20 flex items-center justify-center ${!isUnlocked ? 'opacity-50 grayscale' : ''}`}>
                               {league.name.toLowerCase() === 'bronze' && (
-                                <img src="/bronze.svg" alt="Bronze" className="w-20 h-20" />
+                                <img src="/sherlocked/bronze.svg" alt="Bronze" className="w-20 h-20" />
                               )}
                               {league.name.toLowerCase() === 'silver' && (
-                                <img src="/silver.svg" alt="Silver" className="w-20 h-20" />
+                                <img src="/sherlocked/silver.svg" alt="Silver" className="w-20 h-20" />
                               )}
                               {league.name.toLowerCase() === 'gold' && (
-                                <img src="/gold.svg" alt="Gold" className="w-20 h-20" />
+                                <img src="/sherlocked/gold.svg" alt="Gold" className="w-20 h-20" />
                               )}
                               {!['bronze', 'silver', 'gold'].includes(league.name.toLowerCase()) && (
                                 <Trophy className="w-20 h-20 text-amber-500" />
