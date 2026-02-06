@@ -139,13 +139,6 @@ export default function About() {
                   <h2 className="text-xl font-bold text-amber-300 mb-4">Connect With Me</h2>
                   <div className="flex flex-wrap gap-4 justify-evenly">
                     <a 
-                      href="tel:+917892799071"
-                      className="flex items-center gap-2 text-amber-100/80 hover:text-amber-400 transition-colors"
-                    >
-                      <Phone className="w-5 h-5" />
-                      +91 7892799071
-                    </a>
-                    <a 
                       href="https://github.com/suyash101101"
                       target="_blank"
                       rel="noopener noreferrer"
@@ -225,13 +218,6 @@ export default function About() {
                 <div className="p-6 bg-stone-900/50 rounded-lg border border-stone-800/30">
                   <h2 className="text-xl font-bold text-amber-300 mb-4">Connect With Me</h2>
                   <div className="flex flex-wrap gap-4 justify-evenly">
-                    <a 
-                      href="tel:+918310595970"
-                      className="flex items-center gap-2 text-amber-100/80 hover:text-amber-400 transition-colors"
-                    >
-                      <Phone className="w-5 h-5" />
-                      +91 8310595970
-                    </a>
                     <a 
                       href="https://github.com/Srishti-K15"
                       target="_blank"
@@ -314,13 +300,6 @@ export default function About() {
                 <div className="p-6 bg-stone-900/50 rounded-lg border border-stone-800/30">
                   <h2 className="text-xl font-bold text-amber-300 mb-4">Connect With Me</h2>
                   <div className="flex flex-wrap gap-4 justify-evenly">
-                    <a 
-                      href="tel:+917985546729"
-                      className="flex items-center gap-2 text-amber-100/80 hover:text-amber-400 transition-colors"
-                    >
-                      <Phone className="w-5 h-5" />
-                      +91 7985546729
-                    </a>
                     <a 
                       href="https://github.com/anshi05"
                       target="_blank"

@@ -89,14 +89,13 @@ export default function TrekDetail() {
   const fetchTrekDetails = async () => {
     try {
       setLoading(true);
-      const normalizedTrekName = trekName === 'cp' ? 'ML' : trekName;
-      console.log('Fetching trek with name:', normalizedTrekName);
+      console.log('Fetching trek with name:', trekName);
       
       // Fetch trek by name (case-insensitive)
       const { data: trekData, error: trekError } = await supabase
         .from('treks')
         .select('*')
-        .ilike('name', normalizedTrekName)
+        .ilike('name', trekName)
         .single();
 
       if (trekError) {
@@ -348,13 +347,13 @@ export default function TrekDetail() {
                   </p>
                   <div className="mt-4 text-amber-300/80 text-sm font-serif">
                     Evidence Link:
-                    <span className="ml-2 text-amber-400">https://codeforces_contest.com</span>
+                    <span className="ml-2 text-amber-400">https://codeforces.com/</span>
                   </div>
                 </div>
               </div>
 
               <a
-                href="https://codeforces_contest.com"
+                href="https://codeforces.com/"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-900/80 to-amber-800/80
@@ -583,7 +582,7 @@ export default function TrekDetail() {
         )}
 
         {/* Evidence Unlock Button - Visible after 4000 points if not submitted */}
-        {canUnlockEvidence && !movieSubmitted && (
+        {canUnlockEvidence && !movieSubmitted && !isDSATrek && (
           <div className="mt-8 bg-gradient-to-b from-stone-900/70 to-stone-950/70 
                        backdrop-blur-md border border-amber-900/40 rounded-xl p-6">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
@@ -608,7 +607,7 @@ export default function TrekDetail() {
 
         {/* Movie Name Modal - Sherlock Theme */}
         <AnimatePresence>
-          {showMovieModal && (
+          {showMovieModal && !isDSATrek && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -697,7 +696,7 @@ export default function TrekDetail() {
         </AnimatePresence>
         {/* Movie Success Modal - After Correct Submission */}
         <AnimatePresence>
-          {showMovieSuccessModal && movieSubmitted && submittedMovieData && (
+          {showMovieSuccessModal && movieSubmitted && submittedMovieData && !isDSATrek && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -724,9 +723,6 @@ export default function TrekDetail() {
                   <p className="text-amber-300 text-lg mb-3 font-serif">
                     <span className="text-amber-500 font-bold">Movie Name:</span> {submittedMovieData.movie_name}
                   </p>
-                  <p className="text-amber-300 text-lg mb-3 font-serif">
-                    <span className="text-amber-500 font-bold">Unlocked:</span> Movie {submittedMovieData.movie_number}
-                  </p>
                   <p className="text-amber-300 text-lg font-serif">
                     <span className="text-amber-500 font-bold">Mystery Image:</span> Image {submittedMovieData.image_number}
                   </p>
@@ -751,7 +747,7 @@ export default function TrekDetail() {
         </AnimatePresence>
 
         {/* Movie Evidence Button - Always visible after submission */}
-        {movieSubmitted && submittedMovieData && (
+        {movieSubmitted && submittedMovieData && !isDSATrek && (
           <div className="mt-8 bg-gradient-to-b from-stone-900/70 to-stone-950/70 
                        backdrop-blur-md border border-amber-900/40 rounded-xl p-6">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
@@ -776,7 +772,7 @@ export default function TrekDetail() {
 
         {/* Movie Evidence Modal */}
         <AnimatePresence>
-          {showMovieRevealModal && submittedMovieData && (
+          {showMovieRevealModal && submittedMovieData && !isDSATrek && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -810,19 +806,13 @@ export default function TrekDetail() {
                   <p className="text-amber-300 text-lg mb-3 font-serif">
                     <span className="text-amber-500 font-bold">Movie Name:</span> {submittedMovieData.movie_name}
                   </p>
-                  <p className="text-amber-300 text-lg mb-3 font-serif">
-                    <span className="text-amber-500 font-bold">Unlocked:</span> Movie {submittedMovieData.movie_number}
-                  </p>
-                  <p className="text-amber-300 text-lg font-serif">
-                    <span className="text-amber-500 font-bold">Mystery Image:</span> Image {submittedMovieData.image_number}
-                  </p>
 
                   <div className="mt-6 flex items-center justify-center">
-                    <div className="relative w-64 h-96 rounded-lg overflow-hidden border-2 border-amber-700/60 shadow-2xl shadow-amber-900/40">
+                    <div className="relative rounded-lg overflow-hidden border-2 border-amber-700/60 shadow-2xl shadow-amber-900/40">
                       <img
-                        src={`/movie-${submittedMovieData.movie_number}.jpg`}
-                        alt={`Movie ${submittedMovieData.movie_number}`}
-                        className="w-full h-full object-cover"
+                        src={`/${trek?.name.toLowerCase()}-movie.png`}
+                        alt={`${trek?.name} Movie`}
+                        className=""
                         onError={(e) => {
                           // Fallback if image doesn't exist
                           e.target.src = '/img.jpg';

@@ -109,9 +109,10 @@ export default function CharacterReveal() {
     }
   };
 
-  // PRODUCTION: Final Clue only unlocks after 4000 points in ALL 4 treks
-  // User must unlock movies in Dev + DSA + ML + Systems (4 movies total)
-  const canRevealCharacter = unlockedMovies.length === 4;
+  // PRODUCTION: Final Clue only unlocks after 4000 points in ML, Dev, and Systems treks (not DSA)
+  // User must unlock movies in Dev + ML + Systems (3 movies total)
+  // Excludes DSA trek (movie_number 4)
+  const canRevealCharacter = unlockedMovies.filter(m => m.movie_number !== 4).length === 3;
 
   const handleButtonClick = () => {
     if (canRevealCharacter && !hasRevealed) {
@@ -223,12 +224,14 @@ export default function CharacterReveal() {
 
               <div className="bg-black/40 rounded-lg p-6 border border-stone-800/50 relative z-10 mb-6">
                 <p className="text-amber-400/80 font-serif text-lg mb-4 text-center">
-                  This investigation requires <span className="font-bold text-amber-300">FOUR pieces of evidence</span>.
+                  This investigation requires <span className="font-bold text-amber-300">THREE pieces of evidence</span>.
                 </p>
                 
-                <div className="grid grid-cols-2 gap-3 mb-4">
-                  {['ML Trek', 'Dev Trek', 'Systems Trek', 'DSA Trek'].map((trek, idx) => {
-                    const isUnlocked = unlockedMovies.some(m => m.movie_number === idx + 1);
+                <div className="grid grid-cols-3 gap-3 mb-4">
+                  {['ML Trek', 'Dev Trek', 'Systems Trek'].map((trek, idx) => {
+                    // Map to correct movie numbers: ML=1, Dev=2, Systems=3
+                    const movieNumber = idx + 1;
+                    const isUnlocked = unlockedMovies.some(m => m.movie_number === movieNumber);
                     return (
                       <div 
                         key={idx}
@@ -246,7 +249,7 @@ export default function CharacterReveal() {
 
                 <div className="text-center">
                   <p className="text-stone-400 font-serif text-sm mb-2">
-                    Evidence Collected: <span className="text-amber-400 font-bold">{unlockedMovies.length}/4</span>
+                    Evidence Collected: <span className="text-amber-400 font-bold">{unlockedMovies.filter(m => m.movie_number !== 4).length}/3</span>
                   </p>
                   <p className="text-stone-500 font-serif italic text-xs">
                     Reach 4000 points in each trek to unlock their movie clue
@@ -309,23 +312,48 @@ export default function CharacterReveal() {
                   "The truth lies in plain sight..."
                 </p>
                 <p className="text-amber-300/80 font-serif text-sm">
-                  Four pieces of evidence. One hidden truth. What connects them all?
+                  Three pieces of evidence. One hidden truth. What connects them all?
                 </p>
               </div>
 
               {/* Movie Grid - No labels */}
-              <div className="grid grid-cols-2 gap-4 mb-6 relative z-10">
-                {[
-                  { img: '/DarkKnight.png' },
-                  { img: '/dunkirk.png' },
-                  { img: '/sunshine.png' },
-                  { img: '/Inception.png' }
-                ].map((movie, idx) => (
-                  <div key={idx} className="bg-black/40 rounded-lg p-3 border border-amber-900/50 hover:border-amber-700/70 transition-all">
+              <div className="mb-6 relative z-10">
+                {/* First Row - 2 images */}
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  {[
+                    { img: '/ml-movie.png' },
+                    { img: '/systems-movie.png' }
+                  ].map((movie, idx) => (
+                    <div key={idx} className="bg-black/40 rounded-lg p-3 border border-amber-900/50 hover:border-amber-700/70 transition-all">
+                      <div className="bg-gradient-to-br from-amber-900/30 to-stone-900/40 rounded overflow-hidden border border-amber-800/30 justify-center align-middle">
+                        <img
+                          src={movie.img}
+                          alt={`Evidence ${idx + 1}`}
+                          className="w-full h-auto object-contain"
+                          onError={(e) => {
+                            e.target.style.display = 'none';
+                            const parent = e.target.parentElement;
+                            parent.innerHTML = `
+                              <div class="flex items-center justify-center p-8">
+                                <svg class="w-16 h-16 text-amber-600/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"></path>
+                                </svg>
+                              </div>
+                            `;
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                
+                {/* Second Row - 1 centered image */}
+                <div className="flex justify-center">
+                  <div className="w-1/2 bg-black/40 rounded-lg p-3 border border-amber-900/50 hover:border-amber-700/70 transition-all">
                     <div className="bg-gradient-to-br from-amber-900/30 to-stone-900/40 rounded overflow-hidden border border-amber-800/30">
                       <img
-                        src={movie.img}
-                        alt={`Evidence ${idx + 1}`}
+                        src="/dev-movie.png"
+                        alt="Evidence 3"
                         className="w-full h-auto object-contain"
                         onError={(e) => {
                           e.target.style.display = 'none';
@@ -341,7 +369,7 @@ export default function CharacterReveal() {
                       />
                     </div>
                   </div>
-                ))}
+                </div>
               </div>
 
               {/* Detective Quote */}
@@ -360,7 +388,7 @@ export default function CharacterReveal() {
                   🎭 The Common Thread
                 </label>
                 <p className="text-amber-300/80 font-serif text-center mb-4 text-sm">
-                  What is the singular connection between these four pieces of evidence?
+                  What is the singular connection between these three pieces of evidence?
                 </p>
                 <input
                   type="text"
