@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { Menu, X, MapPin, Trophy, Home as HomeIcon, LogOut, LogIn, HelpCircleIcon, ScrollText, User, Info, Map as MapIcon } from 'lucide-react';
 import { FaDiscord } from 'react-icons/fa';
 import ScoreBoard from './ScoreBoard';
+import { useNavigate } from "react-router-dom";
+
+const navigate = useNavigate();
 
 function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -14,7 +17,7 @@ function Navbar() {
   const handleLogout = () => {
     // Add your logout logic here
     localStorage.removeItem('token'); // or whatever auth token you're using
-    window.location.href = '/'; // or use navigate to redirect
+    navigate("/", { replace: true });
   };
 
   const menuItems = [
